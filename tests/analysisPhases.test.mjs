@@ -1,6 +1,6 @@
 // Synthetischer Schwung: prüft, ob die Phasen-Heuristik plausible Zeitpunkte findet.
 import assert from 'node:assert/strict';
-import { smoothFrames, detectPhases, computeMetrics, coachHints } from '../analysis.js';
+import { smoothFrames, detectPhases, computeMetrics, coachHints } from '../src/analysis/metrics.js';
 
 const fps = 60, frames = [];
 const lerp = (a, b, u) => a + (b - a) * Math.max(0, Math.min(1, u));

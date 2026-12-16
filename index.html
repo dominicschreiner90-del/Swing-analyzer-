@@ -1,120 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Swing-Analyse</title>
-<meta name="claude:search" content="Golf-Schwunganalyse im Browser. Man lädt ein Schwungvideo hoch, die App erkennt Körperpunkte mit MediaPipe, findet die Schwungphasen und zeigt Messwerte wie Tempo, Drehung und Beckenbewegung mit Hinweisen. Dunkelgrüner Kopf, Video mit Skelett-Overlay, Zeitlupe und Bild-für-Bild.">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1410);--ink:light-dark(#111611,#e8efe9);--mute:light-dark(#5b665d,#9aa89d);--line:light-dark(#dfe5e0,#26332a);--card:light-dark(#f4f7f4,#141e17);--green:#0f4d2c;--flag:#ffd21f;--warn:#d4471f;--ok:#2f8f4e}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-header{background:var(--green);color:#fff;padding:18px 16px 16px}
-header h1{margin:0;font-size:30px;line-height:1.05}
-header p{margin:6px 0 0;color:#cfe3d6;font-size:15px}
-main{max-width:900px;margin:0 auto;padding:16px}
-section{margin:0 0 20px}
-h2{font-size:20px;margin:0 0 10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
-label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
-select,input[type=file],button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;width:100%}
-button{cursor:pointer;width:auto}
-button.primary{background:var(--flag);color:#111;border-color:var(--flag);font-weight:600}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;display:none}
-.stage video,.stage canvas{display:block;width:100%;height:auto}
-.stage canvas{position:absolute;inset:0;height:100%}
-.progress{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
-.progress div{height:100%;width:0;background:var(--green)}
-#status{font-size:15px;color:var(--mute);margin-top:6px;min-height:1.5em}
-input[type=range]{width:100%;min-height:44px;accent-color:var(--green)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{font-size:14px;min-height:40px;padding:6px 10px}
-.chips button.on{background:var(--green);color:#fff;border-color:var(--green)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
-.note{font-size:13px;color:var(--mute)}
-.hint{border-left:5px solid var(--mute);background:var(--card);padding:10px 12px;border-radius:8px;margin-bottom:10px}
-.hint.warn{border-color:var(--warn)}.hint.ok{border-color:var(--ok)}
-.hint b{display:block;margin-bottom:2px}
-a{color:inherit}
-.hidden{display:none!important}
-details{background:var(--card);border-radius:10px;padding:10px 12px}
-summary{cursor:pointer;font-weight:600;min-height:28px}
-</style>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/jpeg" href="./swingstr-icon.jpg" />
+  <meta name="theme-color" content="#111827" />
+  <!-- Opened from the iPhone Home Screen, run full screen without Safari's bars. -->
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Swing-Analyse" />
+  <meta name="description" content="Golf-Schwunganalyse im Browser. Basiert auf Swingstr, MediaPipe und SwingNet." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Swing-Analyse</title>
 </head>
+
 <body>
-<header>
-  <h1>Swing-Analyse</h1>
-  <p>Video hochladen, Körper erkennen, Schwung auswerten. Alles läuft auf deinem Gerät, nichts wird hochgeladen.</p>
-</header>
-<main>
-  <section id="setup">
-    <h2>1. Video und Einstellungen</h2>
-    <div class="grid">
-      <div><label for="file">Schwungvideo</label><input id="file" type="file" accept="video/*"></div>
-      <div><label for="view">Kamera-Position</label>
-        <select id="view"><option value="">Bitte wählen</option><option value="face">Von vorne (Face-on)</option><option value="dtl">Von hinten, Blick zum Ziel (Down-the-line)</option></select></div>
-      <div><label for="hand">Schlaghand</label>
-        <select id="hand"><option value="">Bitte wählen</option><option value="right">Rechtshänder</option><option value="left">Linkshänder</option></select></div>
-      <div><label for="model">Genauigkeit</label>
-        <select id="model"><option value="full">Normal (schneller)</option><option value="heavy">Hoch (langsamer)</option></select></div>
-      <div><label for="rate">Bilder pro Sekunde (Analyse)</label>
-        <select id="rate"><option value="30">30</option><option value="60" selected>60</option><option value="120">120</option></select></div>
-    </div>
-    <div class="row" style="margin-top:12px"><button id="go" class="primary" disabled>Analyse starten</button><button id="cancel" class="hidden">Abbrechen</button></div>
-    <div class="progress"><div id="bar"></div></div>
-    <div id="status">Wähle ein Video, die Kamera-Position und die Schlaghand.</div>
-  </section>
-
-  <section>
-    <div class="stage" id="stage"><video id="video" playsinline muted preload="auto"></video><canvas id="overlay"></canvas></div>
-    <div id="player" class="hidden">
-      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position im Video">
-      <div class="row">
-        <button id="prev" aria-label="Ein Bild zurück">◀ Bild</button>
-        <button id="play">Abspielen</button>
-        <button id="next" aria-label="Ein Bild vor">Bild ▶</button>
-        <select id="speed" aria-label="Geschwindigkeit" style="width:auto"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option></select>
-        <span id="time" class="note"></span>
-      </div>
-    </div>
-  </section>
-
-  <section id="results" class="hidden">
-    <h2>2. Schwungphasen</h2>
-    <div class="chips" id="phases"></div>
-    <p class="note">Phasen findet eine eigene Regel aus der Handbewegung (ohne Quelle). Falsch? Spring zum richtigen Bild und tippe auf "Aktuelles Bild setzen".</p>
-    <div class="row"><select id="phaseSel" style="width:auto"></select><button id="setPhase">Aktuelles Bild setzen</button></div>
-  </section>
-
-  <section id="coach" class="hidden">
-    <h2>3. Coach-Hinweise</h2>
-    <div id="hints"></div>
-  </section>
-
-  <section id="metricsSec" class="hidden">
-    <h2>4. Messwerte</h2>
-    <table><thead><tr><th>Messwert</th><th style="text-align:right">Wert</th></tr></thead><tbody id="metrics"></tbody></table>
-  </section>
-
-  <section>
-    <details>
-      <summary>Grenzen und Tipps zum Filmen</summary>
-      <ul class="note">
-        <li>Google nennt für den Pose Landmarker keine Genauigkeitswerte. Werte sind Schätzungen aus einem 2D-Video. (<a href="https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/index">Google</a>)</li>
-        <li>Zentimeter werden aus der von MediaPipe geschätzten Körpergröße abgeleitet (ohne Quelle für die Genauigkeit).</li>
-        <li>Für schnelle Schwünge hilft Zeitlupe. Das Projekt golf-swing-coach rät zu mindestens 120 Bildern/s. (<a href="https://github.com/hollowmark-dev/golf-swing-coach">README</a>)</li>
-        <li>Handy fest hinstellen, ganzer Körper im Bild, ein Schwung pro Video (meine Empfehlung, ohne Quelle).</li>
-        <li>Schläger und Ball werden noch nicht erkannt.</li>
-      </ul>
-    </details>
-  </section>
-</main>
-<script type="module" src="app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="./src/main.jsx"></script>
 </body>
+
 </html>

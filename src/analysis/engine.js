@@ -1,0 +1,152 @@
+// Analyse eines Schwungvideos im Browser.
+// - Körperpunkte: MediaPipe Pose Landmarker (Google, Apache-2.0)
+// - Schwungphasen: SwingNet aus GolfDB (McNally et al., CC BY-NC 4.0), nach ONNX umgewandelt
+// - Messwerte und Hinweise: ./metrics.js
+import { PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import * as ort from 'onnxruntime-web/wasm';
+import { smoothFrames, detectPhases, computeMetrics, coachHints, PHASES } from './metrics.js';
+import { compareWithPros, swingscanHints } from './swingscan.js';
+import { estimateClub } from './club.js';
+
+const BASE = import.meta.env.BASE_URL;
+const abs = (p) => new URL(BASE + p, window.location.href).href;
+
+let landmarker = null, landmarkerKey = null, swingnet = null;
+
+async function getLandmarker(modelKey) {
+  if (landmarker && landmarkerKey === modelKey) return landmarker;
+  landmarker?.close();
+  const fs = await FilesetResolver.forVisionTasks(abs('mediapipe'));
+  const opts = (delegate) => ({
+    baseOptions: { modelAssetPath: abs(`models/pose_landmarker_${modelKey}.task`), delegate },
+    runningMode: 'VIDEO', numPoses: 1,
+  });
+  try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
+  catch (err) { console.warn('GPU nicht verfügbar, nutze CPU', err); landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
+  landmarkerKey = modelKey;
+  return landmarker;
+}
+
+async function getSwingNet() {
+  if (swingnet) return swingnet;
+  ort.env.wasm.wasmPaths = abs('ort/');
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  swingnet = await ort.InferenceSession.create(abs('models/swingnet.onnx'), { executionProviders: ['wasm'] });
+  return swingnet;
+}
+
+// SwingNet-Eingabe wie im GolfDB-Skript test_video.py: auf 160 px skalieren,
+// mit ImageNet-Mittelwert auffüllen, mit ImageNet-Mittelwert/Std normalisieren.
+const SN = 160, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+function grab160(video, ctx) {
+  const vw = video.videoWidth, vh = video.videoHeight, r = SN / Math.max(vw, vh);
+  const w = Math.trunc(vw * r), h = Math.trunc(vh * r);
+  ctx.fillStyle = `rgb(${MEAN.map((m) => Math.round(m * 255)).join(',')})`;
+  ctx.fillRect(0, 0, SN, SN);
+  ctx.drawImage(video, Math.floor((SN - w) / 2), Math.floor((SN - h) / 2), w, h);
+  return ctx.getImageData(0, 0, SN, SN).data;
+}
+
+async function runSwingNet(images) {
+  const s = await getSwingNet();
+  const T = images.length, px = SN * SN, probs = [];
+  // Wie im Original in Blöcken zu 64 Bildern.
+  for (let b = 0; b < T; b += 64) {
+    const n = Math.min(64, T - b), x = new Float32Array(n * 3 * px);
+    for (let t = 0; t < n; t++) {
+      const d = images[b + t];
+      for (let c = 0; c < 3; c++) {
+        const off = (t * 3 + c) * px;
+        for (let i = 0; i < px; i++) x[off + i] = (d[i * 4 + c] / 255 - MEAN[c]) / STD[c];
+      }
+    }
+    const out = await s.run({ frames: new ort.Tensor('float32', x, [n, 3, SN, SN]) });
+    const p = out.probs.data;
+    for (let t = 0; t < n; t++) probs.push(Array.from(p.subarray(t * 9, t * 9 + 9)));
+  }
+  // Wie im Original: für jedes der 8 Ereignisse das Bild mit der höchsten Wahrscheinlichkeit.
+  return PHASES.map((_, k) => {
+    let best = 0;
+    for (let t = 1; t < T; t++) if (probs[t][k] > probs[best][k]) best = t;
+    return { index: best, confidence: probs[best][k] };
+  });
+}
+
+function once(el, ev) { return new Promise((r) => el.addEventListener(ev, r, { once: true })); }
+
+async function seek(video, t) {
+  const p = once(video, 'seeked');
+  video.currentTime = t;
+  await p;
+  if (video.requestVideoFrameCallback) {
+    await Promise.race([new Promise((r) => video.requestVideoFrameCallback(() => r())), new Promise((r) => setTimeout(r, 120))]);
+  }
+}
+
+/**
+ * @param {string} src  Video-URL
+ * @param {{view:'face'|'dtl', hand:'right'|'left', model:'full'|'heavy', rate:number, swingnetRate:number}} opt
+ * @param {(p:{done:number,total:number,text:string})=>void} onProgress
+ * @param {{cancelled:boolean}} token
+ */
+export async function analyzeVideo(src, opt, onProgress, token) {
+  onProgress({ done: 0, total: 1, text: 'Lade Modelle …' });
+  const [lmk] = await Promise.all([getLandmarker(opt.model), getSwingNet()]);
+
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+  video.src = src;
+  await once(video, 'loadedmetadata');
+  if (video.readyState < 2) await once(video, 'loadeddata');
+  const W = video.videoWidth, H = video.videoHeight, dur = video.duration;
+
+  const c160 = document.createElement('canvas'); c160.width = SN; c160.height = SN;
+  const ctx160 = c160.getContext('2d', { willReadFrequently: true });
+
+  const rate = opt.rate, n = Math.floor(dur * rate) + 1;
+  const snEvery = Math.max(1, Math.round(rate / opt.swingnetRate));
+  const frames = [], snImages = [], snFrameIdx = [];
+  let lastTs = -1;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) {
+    if (token.cancelled) throw new Error('Abgebrochen');
+    const t = Math.min(dur - 0.001, i / rate);
+    await seek(video, t);
+    const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
+    const r = lmk.detectForVideo(video, ts);
+    frames.push({
+      t,
+      lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null,
+      wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null,
+    });
+    if (i % snEvery === 0) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(i); }
+    if (i % 3 === 0) {
+      const left = ((performance.now() - t0) / (i + 1)) * (n - i - 1) / 1000;
+      onProgress({ done: i + 1, total: n, text: `Bild ${i + 1} von ${n}, noch ca. ${Math.ceil(left)} s` });
+    }
+  }
+  video.removeAttribute('src'); video.load();
+
+  const found = frames.filter((f) => f.lm).length;
+  if (found < 10) throw new Error(`Nur in ${found} Bildern eine Person erkannt. Bitte den ganzen Körper filmen.`);
+
+  onProgress({ done: n, total: n, text: 'SwingNet sucht die Schwungphasen …' });
+  const sf = smoothFrames(frames);
+  const heuristic = detectPhases(sf, W, H, opt.hand);
+  const sn = await runSwingNet(snImages);
+  const phases = {}, confidence = {};
+  PHASES.forEach((p, k) => { phases[p.key] = snFrameIdx[sn[k].index]; confidence[p.key] = sn[k].confidence; });
+
+  return buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total: frames.length });
+}
+
+export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total }) {
+  const metrics = computeMetrics(sf, phases, W, H, opt.hand, opt.view, heuristic.address);
+  const pros = compareWithPros(sf, phases, W, H, opt.hand, opt.view);
+  const hints = [...swingscanHints(pros, opt.view), ...coachHints(metrics, opt.view)];
+  const club = sf.map((f) => estimateClub(f.lm, W, H));
+  return { sf, W, H, opt, phases, heuristic, confidence, found, total, metrics, hints, pros, club };
+}
+
+// GolfDB-Ereignisse -> Swingstr-Marker (P-System, Index 0 = P1).
+export const PHASE_TO_P = { address: 0, toeUp: 1, midBack: 2, top: 3, midDown: 4, impact: 6, midFollow: 7, finish: 9 };

@@ -1,42 +1,33 @@
 # Swing-Analyse
 
-Golf-Schwunganalyse im Browser. Video hochladen, Körperpunkte erkennen, Schwung auswerten. Alles läuft auf dem Gerät, ohne Server.
+Golf-Schwunganalyse im Browser, für den privaten Gebrauch. Video laden, Körper erkennen, Schwungphasen finden, mit Profis vergleichen. Alles läuft auf dem Gerät, Videos werden nicht hochgeladen.
 
-## Was die erste Version kann
+## Was woher kommt
 
-- Video vom Handy laden (von vorne oder von hinten gefilmt).
-- Körperpunkte mit MediaPipe Pose Landmarker erkennen ([Google](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js)).
-- Skelett, Handspur und Referenzlinien (Kopf, Hüfte bei der Ansprache) über das Video legen.
-- Zeitlupe und Bild für Bild.
-- 8 Schwungphasen finden (nach den 8 Momenten aus [GolfDB](https://arxiv.org/abs/1903.06528v1); Erkennung über eigene Regel, ohne Quelle). Phasen von Hand korrigierbar.
-- Messwerte: Tempo, Schulter- und Hüftdrehung, X-Faktor, Lead-Arm, Knie, Becken- und Kopfbewegung, Vorbeuge.
-- Coach-Hinweise mit Quellenangabe. Eigene Schwellen sind als "ohne Quelle" markiert.
+| Teil | Projekt | Lizenz | Was übernommen ist |
+|---|---|---|---|
+| Player, Zeitlupe, Bild für Bild, Zeichnen, zwei Videos vergleichen, P1–P10-Marker, Export | [Swingstr](https://github.com/mpbozentka/Swingstr) | MIT | Die ganze App als Grundgerüst. Entfernt: Desktop-App (Electron), Vercel-Statistik, Google-Login-Skript. |
+| Körperpunkte | [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js) | Apache-2.0 | npm-Paket `@mediapipe/tasks-vision`, Modelle full und heavy. |
+| 8 Schwungphasen | [GolfDB / SwingNet](https://github.com/wmcnally/golfdb) | CC BY-NC 4.0 (nicht kommerziell) | Fertig trainiertes Modell, nach ONNX umgewandelt (`scripts/export_swingnet.py`), läuft mit `onnxruntime-web`. Vorverarbeitung wie in `test_video.py`. |
+| Profi-Vergleich, 15 Coach-Regeln, Schlägerschätzung | [SwingScan](https://github.com/ckirby04/SwingScan) | MIT | Formeln und Regeln nach JavaScript übersetzt (`src/analysis/swingscan.js`, `club.js`). Profi-Werte mit SwingScan-Code aus GolfDB berechnet (`scripts/calibrate_bank.py`). |
+| Tempo- und Sway-Vergleich | MyGolfSpy mit Daten von Sportsbox AI | Quelle, kein Code | Zahlen in den Hinweisen, mit Link. |
+
+Eigene Teile (ohne Quelle, klar markiert): Phasen-Ersatzregel aus der Handbewegung, Zentimeter-Schätzung, Drehung aus der Verkürzung im Bild, einige Grenzwerte.
 
 ## Starten
 
-Die Seite braucht einen Webserver (ES-Module laden nicht über `file://`).
-
 ```
-python3 -m http.server 8000
-```
-
-Dann `http://localhost:8000` öffnen.
-
-## Test
-
-```
-node test/phases.test.mjs
+npm install
+npm run dev
 ```
 
-## Bausteine und Lizenzen
+## Bauen und Tests
 
-- `vendor/`: `@mediapipe/tasks-vision` 1.4.0 von npm, Apache-2.0 (`vendor/LICENSE-mediapipe`).
-- `models/`: Pose-Landmarker-Modelle (full, heavy, float16) von Google, siehe [Model Card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf).
-- Formeln für Gelenkwinkel angelehnt an [SwingScan](https://github.com/ckirby04/SwingScan) (MIT).
+```
+npm run build
+npm test
+```
 
-## Quellen der Coach-Regeln
+## Lizenzhinweis
 
-- Tempo der Tour-Spieler: [MyGolfSpy, Daten Sportsbox AI](https://mygolfspy.com/news-opinion/the-ideal-tempo-is-3-to-1-myth-or-fact-heres-what-tour-players-do/)
-- Beckenbewegung (Sway): [MyGolfSpy, Daten Sportsbox AI](https://mygolfspy.com/news-opinion/dont-sway-off-the-ball-myth-or-fact-heres-what-tour-players-do/)
-- Schulter- und Hüftdrehung: [GOLF.com, Nick Clearwater](https://golf.com/instruction/numbers-golfers-backswing-checkpoints/)
-- Early Extension: [TPI](https://www.mytpi.com/articles/swing/early-extension-swing-characteristic)
+Swingstr-Code: MIT, Copyright (c) 2026 Mitchell Bozentka (`LICENSE`). SwingNet-Gewichte (`public/models/swingnet.onnx`) und daraus abgeleitete Profi-Werte (`src/analysis/probank.json`) stammen aus GolfDB und stehen unter CC BY-NC 4.0: nur nicht-kommerzielle Nutzung.

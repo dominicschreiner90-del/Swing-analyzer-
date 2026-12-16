@@ -7,14 +7,15 @@ export const LM = {
   lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnkle: 27, rAnkle: 28,
 };
 
+// Die 8 Ereignisse aus GolfDB (McNally et al. 2019), deutsch benannt.
 export const PHASES = [
   { key: 'address', name: 'Ansprache' },
-  { key: 'toeUp', name: 'Hände auf Hüfthöhe' },
+  { key: 'toeUp', name: 'Schaft waagerecht (Rückschwung)' },
   { key: 'midBack', name: 'Lead-Arm waagerecht (Rückschwung)' },
   { key: 'top', name: 'Top' },
   { key: 'midDown', name: 'Lead-Arm waagerecht (Abschwung)' },
   { key: 'impact', name: 'Treffmoment' },
-  { key: 'midFollow', name: 'Hände auf Hüfthöhe (Durchschwung)' },
+  { key: 'midFollow', name: 'Schaft waagerecht (Durchschwung)' },
   { key: 'finish', name: 'Finish' },
 ];
 
@@ -103,16 +104,6 @@ function spineFromVertical(f, W, H) {
   return deg(Math.atan2(sh[0] - hp[0], hp[1] - sh[1]));
 }
 
-// Drehung einer Körperlinie in der Waagerechten (x-z der Weltkoordinaten), relativ zur Ansprache.
-function turn3d(f, ref, a, b) {
-  if (!f.wl || !ref.wl) return NaN;
-  const ang = (g) => Math.atan2(g.wl[b][2] - g.wl[a][2], g.wl[b][0] - g.wl[a][0]);
-  let d = deg(ang(f) - ang(ref));
-  while (d > 180) d -= 360;
-  while (d < -180) d += 360;
-  return Math.abs(d);
-}
-
 export function sides(hand) {
   const L = hand === 'left';
   return {
@@ -177,7 +168,7 @@ export function detectPhases(sf, W, H, hand) {
 
 // ---------- Messwerte ----------
 
-export function computeMetrics(sf, ph, W, H, hand, view) {
+export function computeMetrics(sf, ph, W, H, hand, view, takeaway = ph.address) {
   const s = sides(hand);
   const A = sf[ph.address], T = sf[ph.top], I = sf[ph.impact];
   const hipMid = (f) => mid(P(f, LM.lHip, W, H), P(f, LM.rHip, W, H));
@@ -196,15 +187,22 @@ export function computeMetrics(sf, ph, W, H, hand, view) {
   const m = [];
   const add = (key, label, value, unit, phase, note, src) => m.push({ key, label, value, unit, phase, note, src });
 
-  const bs = T.t - A.t, ds = I.t - T.t;
+  // Tempo ab Start der Handbewegung (eigene Regel, ohne Quelle), nicht ab dem Ansprache-Ereignis.
+  const bs = T.t - sf[Math.min(takeaway, ph.top - 1)].t, ds = I.t - T.t;
   add('tempo', 'Tempo (Rückschwung : Abschwung)', bs / ds, ': 1', 'top', 'Verhältnis bleibt auch bei Zeitlupe gleich.', SRC.tempo);
   add('backTime', 'Dauer Rückschwung (Videozeit)', bs, 's', 'top', 'Bei Zeitlupen-Video ist die echte Zeit kürzer.');
   add('downTime', 'Dauer Abschwung (Videozeit)', ds, 's', 'impact', 'Bei Zeitlupen-Video ist die echte Zeit kürzer.');
 
-  const sh = turn3d(T, A, LM.lShoulder, LM.rShoulder), hp = turn3d(T, A, LM.lHip, LM.rHip);
-  add('shoulderTurn', 'Schulterdrehung am Top', sh, '°', 'top', 'Grobe 3D-Schätzung von MediaPipe, Tiefe ist ungenau.', SRC.turn);
-  add('hipTurn', 'Hüftdrehung am Top', hp, '°', 'top', 'Grobe 3D-Schätzung von MediaPipe, Tiefe ist ungenau.', SRC.turn);
-  add('xFactor', 'X-Faktor (Schulter minus Hüfte) am Top', sh - hp, '°', 'top', 'Grobe 3D-Schätzung.');
+  if (view === 'face') {
+    // Drehung aus der Verkürzung der Schulter-/Hüftbreite im Bild: Winkel = arccos(Breite Top / Breite Ansprache).
+    // Eigene Näherung (ohne Quelle). Setzt voraus, dass die Linien bei der Ansprache parallel zur Kamera sind.
+    const width = (f, a, b) => dist(P(f, a, W, H), P(f, b, W, H));
+    const foreshort = (a, b) => deg(Math.acos(Math.max(0, Math.min(1, width(T, a, b) / width(A, a, b)))));
+    const sh = foreshort(LM.lShoulder, LM.rShoulder), hp = foreshort(LM.lHip, LM.rHip);
+    add('shoulderTurn', 'Schulterdrehung am Top (Schätzung)', sh, '°', 'top', 'Aus der Verkürzung der Schulterbreite im Bild. Eigene Näherung, ohne Quelle.', SRC.turn);
+    add('hipTurn', 'Hüftdrehung am Top (Schätzung)', hp, '°', 'top', 'Aus der Verkürzung der Hüftbreite im Bild. Eigene Näherung, ohne Quelle.', SRC.turn);
+    add('xFactor', 'X-Faktor am Top (Schätzung)', sh - hp, '°', 'top', 'Schulter- minus Hüftdrehung.');
+  }
 
   add('leadArmTop', 'Lead-Arm-Winkel am Top (180° = gestreckt)', angleAt(P(T, s.leadShoulder, W, H), P(T, s.leadElbow, W, H), P(T, s.leadWrist, W, H)), '°', 'top');
   const knee = (f) => angleAt(P(f, s.leadHip, W, H), P(f, s.leadKnee, W, H), P(f, s.leadAnkle, W, H));
@@ -257,7 +255,7 @@ export function coachHints(metrics, view) {
     }
   }
 
-  if (ok(v.shoulderTurn) && v.shoulderTurn < 70) {
+  if (view === 'face' && ok(v.shoulderTurn) && v.shoulderTurn < 70) {
     h.push({ level: 'info', title: `Schulterdrehung ca. ${Math.round(v.shoulderTurn)}°`,
       text: 'Nick Clearwater (GOLFTEC) nennt etwa 89° Schulter- und 44° Hüftdrehung am Top als Richtwert. Die 70°-Grenze für diesen Hinweis ist meine Annahme (ohne Quelle). Der Messwert ist eine grobe Schätzung.',
       src: SRC.turn });
