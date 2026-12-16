@@ -14,14 +14,29 @@ const abs = (p) => new URL(BASE + p, window.location.href).href;
 let swingnet = null;
 
 // Pro Durchlauf eine frische Instanz: MediaPipe verlangt aufsteigende Zeitstempel je Instanz.
-async function makeLandmarker(modelKey) {
+async function makeLandmarker(modelKey, forceCpu = false) {
   const fs = await FilesetResolver.forVisionTasks(abs('mediapipe'));
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: abs(`models/pose_landmarker_${modelKey}.task`), delegate },
     runningMode: 'VIDEO', numPoses: 1,
   });
+  if (forceCpu) return PoseLandmarker.createFromOptions(fs, opts('CPU'));
   try { return await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
   catch (err) { console.warn('GPU nicht verfügbar, nutze CPU', err); return PoseLandmarker.createFromOptions(fs, opts('CPU')); }
+}
+
+class NoPersonError extends Error {}
+
+// Jedes Bild wird auf höchstens 640 px verkleinert auf eine Zeichenfläche kopiert und von dort ausgewertet.
+// Das ist schneller und läuft auch auf Handys zuverlässig (Video-Elemente im Hintergrund liefern dort teils leere Bilder).
+let cv = null, cvx = null;
+function frameCanvas(video) {
+  const r = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  const w = Math.round(video.videoWidth * r), h = Math.round(video.videoHeight * r);
+  if (!cv) { cv = document.createElement('canvas'); cvx = cv.getContext('2d', { willReadFrequently: false }); }
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  cvx.drawImage(video, 0, 0, w, h);
+  return cv;
 }
 
 async function getSwingNet() {
@@ -97,10 +112,11 @@ function playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx
         if (t - lastT >= 0.9 / rate) {
           lastT = t;
           const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
-          const r = lmk.detectForVideo(video, ts);
+          const r = lmk.detectForVideo(frameCanvas(video), ts);
           frames.push({ t, lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null, wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null });
           if (t >= nextSn) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(frames.length - 1); nextSn = t + snStep * 0.95; }
           count++;
+          if (frames.length >= 40 && !frames.some((f) => f.lm)) { video.pause(); reject(new NoPersonError()); return; }
         }
         // Alle ~0,5 s Geschwindigkeit anpassen.
         const el = (performance.now() - winStart) / 1000;
@@ -131,9 +147,10 @@ async function seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFr
     const t = Math.min(dur - 0.001, t1 + i / rate);
     await seek(video, t);
     const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
-    const r = lmk.detectForVideo(video, ts);
+    const r = lmk.detectForVideo(frameCanvas(video), ts);
     frames.push({ t, lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null, wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null });
     if (i % snEvery === 0) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(i); }
+    if (frames.length >= 40 && !frames.some((f) => f.lm)) throw new NoPersonError();
     if (i % 3 === 0) {
       const left = ((performance.now() - t0) / (i + 1)) * (n - i - 1) / 1000;
       onProgress({ done: i + 1, total: n, text: `Bild ${i + 1} von ${n}, noch ca. ${Math.ceil(left)} s` });
@@ -171,7 +188,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
-  video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  video.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:auto;opacity:0.01;pointer-events:none;z-index:-1';
   document.body.appendChild(video);
   video.src = src;
   await once(video, 'loadedmetadata');
@@ -180,42 +197,58 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const c160 = document.createElement('canvas'); c160.width = SN; c160.height = SN;
   const ctx160 = c160.getContext('2d', { willReadFrequently: true });
+  const timing = { delegate: 'GPU', video: `${W}x${H}`, durationS: Math.round(video.duration * 10) / 10 };
   const run = async (o, rate, key, label) => {
-    const lmk = await makeLandmarker(key);
-    const fr = [], imgs = [], idx = [];
-    const t0 = performance.now();
-    const prog = (p) => onProgress({ ...p, text: `${label}: ${p.text}` });
-    try {
-      if (video.requestVideoFrameCallback) {
-        await seek(video, o.start ?? 0);
-        await playThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
-      } else {
-        await seekThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
-      }
-    } finally { lmk.close(); }
-    return { frames: fr, snImages: imgs, snFrameIdx: idx };
+    for (const cpu of [false, true]) {
+      const lmk = await makeLandmarker(key, cpu);
+      const fr = [], imgs = [], idx = [];
+      const t0 = performance.now();
+      const prog = (p) => onProgress({ ...p, text: `${label}: ${p.text}` });
+      try {
+        if (video.requestVideoFrameCallback) {
+          await seek(video, o.start ?? 0);
+          await playThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
+        } else {
+          await seekThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
+        }
+        return { frames: fr, snImages: imgs, snFrameIdx: idx };
+      } catch (e) {
+        // GPU liefert auf manchen Handys nichts: einmal mit CPU neu versuchen.
+        if (e instanceof NoPersonError && !cpu) { console.warn('Keine Person mit GPU, versuche CPU'); timing.delegate = 'CPU (GPU ohne Ergebnis)'; continue; }
+        if (e instanceof NoPersonError) throw new Error('In den ersten 40 Bildern wurde keine Person erkannt. Bitte den ganzen Körper filmen oder den Bereich mit der Schere auf den Schwung kürzen.');
+        throw e;
+      } finally { lmk.close(); }
+    }
   };
 
   // Durchlauf 1 (nur ohne eigenen Schnitt): schnell und grob mit dem kleinen Modell, um den Schwung im Video zu finden.
   let range = { start: opt.start, end: opt.end };
   if (opt.start == null && opt.end == null && video.duration > 6) {
+    const tScan = performance.now();
     const scan = await run({ startPlayback: 2, maxPlayback: 4 }, 8, 'lite', 'Suche den Schwung');
+    timing.scanS = Math.round((performance.now() - tScan) / 100) / 10; timing.scanFrames = scan.frames.length;
     const w = findSwingWindow(scan.frames, W, H);
     if (w) range = w;
   }
+  const tMain = performance.now();
   const { frames, snImages, snFrameIdx } = await run(range, opt.rate, opt.model, 'Analyse');
+  timing.mainS = Math.round((performance.now() - tMain) / 100) / 10; timing.mainFrames = frames.length; timing.range = range.start == null ? 'ganzes Video' : `${range.start.toFixed(1)}–${range.end.toFixed(1)} s`;
   video.remove();
   const found = frames.filter((f) => f.lm).length;
   if (found < 10) throw new Error(`Nur in ${found} Bildern eine Person erkannt. Bitte den ganzen Körper filmen.`);
 
   onProgress({ done: 1, total: 1, text: 'SwingNet sucht die Schwungphasen …' });
+  const tSn = performance.now();
   const sf = smoothFrames(frames);
   const heuristic = detectPhases(sf, W, H, opt.hand);
   const sn = await runSwingNet(snImages);
   const phases = {}, confidence = {};
   PHASES.forEach((p, k) => { phases[p.key] = snFrameIdx[sn[k].index]; confidence[p.key] = sn[k].confidence; });
 
-  return buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total: frames.length });
+  const t2 = performance.now();
+  const res = buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total: frames.length });
+  timing.swingnetS = Math.round((t2 - tSn) / 100) / 10;
+  return { ...res, timing };
 }
 
 export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total }) {

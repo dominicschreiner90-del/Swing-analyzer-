@@ -92,6 +92,11 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
 
         {result && (
           <>
+            {result.timing && (
+              <p className="text-xs text-gray-400">
+                Dauer: Suche {result.timing.scanS ?? '–'} s ({result.timing.scanFrames ?? 0} Bilder), Analyse {result.timing.mainS} s ({result.timing.mainFrames} Bilder, {result.timing.range}), SwingNet {result.timing.swingnetS} s. Video {result.timing.video}, {result.timing.durationS} s. Rechnen auf: {result.timing.delegate}.
+              </p>
+            )}
             <section>
               <h3 className="font-semibold mb-1">Anzeige</h3>
               <div className="flex flex-wrap gap-3">

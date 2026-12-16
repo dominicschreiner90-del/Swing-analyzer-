@@ -167,7 +167,7 @@ export default function AnalyzerView({
       const m = markers[side].find((x) => x.index === PHASE_TO_P[p.key]);
       if (m) phases[p.key] = nearestFrame(r.sf, m.time);
     }
-    setAnalyses((a) => ({ ...a, [side]: { ...buildResult({ ...r, phases }), src: r.src } }));
+    setAnalyses((a) => ({ ...a, [side]: { ...buildResult({ ...r, phases }), src: r.src, timing: r.timing } }));
   }, [activeScreen, analyses, markers]);
 
   const [barScale, setBarScale] = useState(readBarScale);
