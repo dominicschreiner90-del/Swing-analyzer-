@@ -63,7 +63,7 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
 
       <div className="p-4 space-y-5">
         {!hasVideo && <p className="text-amber-300">Lade zuerst ein Video (Plus-Symbol in der Mitte des Bildes).</p>}
-        <p className="text-xs text-gray-400">Tipp: Video vorher auf den Schwung kürzen (Schere bei den Werkzeugen, ggf. erst Stift-Symbol oben antippen: Anfang und Ende setzen). Dann geht die Analyse viel schneller.</p>
+        <p className="text-xs text-gray-400">Die App sucht den Schwung im Video selbst und analysiert nur diesen Teil. Wenn du das Video vorher kürzt (Schere), nimmt sie deinen Bereich.</p>
         <div className="grid grid-cols-2 gap-3">
           <Select label="Kamera-Position" value={s.view} onChange={(v) => update('view', v)}>
             <option value="">Bitte wählen</option><option value="face">Von vorne</option><option value="dtl">Von hinten (Down-the-line)</option>
@@ -72,7 +72,7 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
             <option value="">Bitte wählen</option><option value="right">Rechtshänder</option><option value="left">Linkshänder</option>
           </Select>
           <Select label="Genauigkeit" value={s.model} onChange={(v) => update('model', v)}>
-            <option value="full">Normal</option><option value="heavy">Hoch (langsamer)</option>
+            <option value="lite">Schnell</option><option value="full">Normal</option><option value="heavy">Hoch (langsamer)</option>
           </Select>
           <Select label="Bilder pro Sekunde" value={String(s.rate)} onChange={(v) => update('rate', v)}>
             <option value="30">30</option><option value="60">60</option><option value="120">120</option>

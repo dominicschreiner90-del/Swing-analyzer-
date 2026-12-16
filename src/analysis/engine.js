@@ -11,20 +11,17 @@ import { estimateClub } from './club.js';
 const BASE = import.meta.env.BASE_URL;
 const abs = (p) => new URL(BASE + p, window.location.href).href;
 
-let landmarker = null, landmarkerKey = null, swingnet = null;
+let swingnet = null;
 
-async function getLandmarker(modelKey) {
-  if (landmarker && landmarkerKey === modelKey) return landmarker;
-  landmarker?.close();
+// Pro Durchlauf eine frische Instanz: MediaPipe verlangt aufsteigende Zeitstempel je Instanz.
+async function makeLandmarker(modelKey) {
   const fs = await FilesetResolver.forVisionTasks(abs('mediapipe'));
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: abs(`models/pose_landmarker_${modelKey}.task`), delegate },
     runningMode: 'VIDEO', numPoses: 1,
   });
-  try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
-  catch (err) { console.warn('GPU nicht verfügbar, nutze CPU', err); landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
-  landmarkerKey = modelKey;
-  return landmarker;
+  try { return await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
+  catch (err) { console.warn('GPU nicht verfügbar, nutze CPU', err); return PoseLandmarker.createFromOptions(fs, opts('CPU')); }
 }
 
 async function getSwingNet() {
@@ -90,7 +87,8 @@ function playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx
     const dur = Math.min(video.duration, opt.end ?? Infinity);
     const t1 = video.currentTime;
     let lastT = -1, nextSn = 0, lastTs = -1, count = 0, winStart = performance.now(), winMedia = t1;
-    video.playbackRate = 0.5;
+    const maxPb = opt.maxPlayback ?? 1;
+    video.playbackRate = opt.startPlayback ?? 0.5;
     const finish = () => { video.pause(); resolve(); };
     const onFrame = (now, meta) => {
       try {
@@ -109,7 +107,7 @@ function playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx
         if (el > 0.5) {
           const mediaFps = count / Math.max(1e-3, t - winMedia);
           if (mediaFps < rate * 0.85) video.playbackRate = Math.max(0.0625, video.playbackRate * 0.7);
-          else if (mediaFps > rate * 1.3 && video.playbackRate < 1) video.playbackRate = Math.min(1, video.playbackRate * 1.25);
+          else if (mediaFps > rate * 1.3 && video.playbackRate < maxPb) video.playbackRate = Math.min(maxPb, video.playbackRate * 1.25);
           winStart = performance.now(); winMedia = t; count = 0;
           const left = ((performance.now() - t0) / 1000) * (dur - t) / Math.max(0.01, t - t1);
           onProgress({ done: t - t1, total: dur - t1, text: `${t.toFixed(1)} von ${dur.toFixed(1)} s, noch ca. ${Math.ceil(left)} s` });
@@ -143,6 +141,24 @@ async function seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFr
   }
 }
 
+// Findet im groben Durchlauf den Zeitraum mit viel Handbewegung (eigene Regel, ohne Quelle):
+// von 1,5 s vor der ersten bis 1,5 s nach der letzten schnellen Bewegung.
+function findSwingWindow(frames, W, H) {
+  const ok = frames.filter((f) => f.lm);
+  if (ok.length < 8) return null;
+  const P = (f, j) => [f.lm[j][0] * W, f.lm[j][1] * H];
+  const wr = ok.map((f) => [(P(f, 15)[0] + P(f, 16)[0]) / 2, (P(f, 15)[1] + P(f, 16)[1]) / 2]);
+  const tl = ok.map((f) => Math.hypot(P(f, 11)[0] - P(f, 23)[0], P(f, 11)[1] - P(f, 23)[1])).sort((a, b) => a - b)[Math.floor(ok.length / 2)] || 1;
+  const fast = [];
+  for (let i = 1; i < ok.length; i++) {
+    const v = Math.hypot(wr[i][0] - wr[i - 1][0], wr[i][1] - wr[i - 1][1]) / tl / Math.max(1e-3, ok[i].t - ok[i - 1].t);
+    if (v > 1.5) fast.push(ok[i].t);
+  }
+  if (fast.length < 2) return null;
+  const dur = ok[ok.length - 1].t;
+  return { start: Math.max(0, fast[0] - 1.5), end: Math.min(dur, fast[fast.length - 1] + 1.5) };
+}
+
 /**
  * @param {string} src  Video-URL
  * @param {{view:'face'|'dtl', hand:'right'|'left', model:'full'|'heavy', rate:number, swingnetRate:number}} opt
@@ -151,7 +167,7 @@ async function seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFr
  */
 export async function analyzeVideo(src, opt, onProgress, token) {
   onProgress({ done: 0, total: 1, text: 'Lade Modelle …' });
-  const [lmk] = await Promise.all([getLandmarker(opt.model), getSwingNet()]);
+  await getSwingNet();
 
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
@@ -164,18 +180,30 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const c160 = document.createElement('canvas'); c160.width = SN; c160.height = SN;
   const ctx160 = c160.getContext('2d', { willReadFrequently: true });
+  const run = async (o, rate, key, label) => {
+    const lmk = await makeLandmarker(key);
+    const fr = [], imgs = [], idx = [];
+    const t0 = performance.now();
+    const prog = (p) => onProgress({ ...p, text: `${label}: ${p.text}` });
+    try {
+      if (video.requestVideoFrameCallback) {
+        await seek(video, o.start ?? 0);
+        await playThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
+      } else {
+        await seekThrough(video, o, rate, 1 / opt.swingnetRate, lmk, fr, imgs, idx, ctx160, prog, token, t0);
+      }
+    } finally { lmk.close(); }
+    return { frames: fr, snImages: imgs, snFrameIdx: idx };
+  };
 
-  const rate = opt.rate, snStep = 1 / opt.swingnetRate;
-  const frames = [], snImages = [], snFrameIdx = [];
-  const t0 = performance.now();
-  if (video.requestVideoFrameCallback) {
-    if (opt.start) await seek(video, opt.start);
-    await playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0);
-  } else {
-    await seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0);
+  // Durchlauf 1 (nur ohne eigenen Schnitt): schnell und grob mit dem kleinen Modell, um den Schwung im Video zu finden.
+  let range = { start: opt.start, end: opt.end };
+  if (opt.start == null && opt.end == null && video.duration > 6) {
+    const scan = await run({ startPlayback: 2, maxPlayback: 4 }, 8, 'lite', 'Suche den Schwung');
+    const w = findSwingWindow(scan.frames, W, H);
+    if (w) range = w;
   }
-  video.removeAttribute('src'); video.load();
-
+  const { frames, snImages, snFrameIdx } = await run(range, opt.rate, opt.model, 'Analyse');
   video.remove();
   const found = frames.filter((f) => f.lm).length;
   if (found < 10) throw new Error(`Nur in ${found} Bildern eine Person erkannt. Bitte den ganzen Körper filmen.`);
