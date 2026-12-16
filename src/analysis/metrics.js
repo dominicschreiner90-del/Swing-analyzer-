@@ -168,6 +168,17 @@ export function detectPhases(sf, W, H, hand) {
 
 // ---------- Messwerte ----------
 
+// Start der Handbewegung: von "Schaft waagerecht" rückwärts das letzte Bild, in dem die Hände ruhig sind (eigene Regel, ohne Quelle).
+export function takeawayBefore(sf, W, H, top) {
+  const wr = sf.map((f) => mid(P(f, LM.lWrist, W, H), P(f, LM.rWrist, W, H)));
+  const torso = median(sf.map((f) => dist(mid(P(f, LM.lShoulder, W, H), P(f, LM.rShoulder, W, H)), mid(P(f, LM.lHip, W, H), P(f, LM.rHip, W, H)))));
+  for (let i = top - 1; i > 0; i--) {
+    const v = dist(wr[i], wr[i - 1]) / torso / Math.max(1e-6, sf[i].t - sf[i - 1].t);
+    if (v < 0.4) return i;
+  }
+  return 0;
+}
+
 export function computeMetrics(sf, ph, W, H, hand, view, takeaway = ph.address) {
   const s = sides(hand);
   const A = sf[ph.address], T = sf[ph.top], I = sf[ph.impact];

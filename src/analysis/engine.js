@@ -4,7 +4,7 @@
 // - Messwerte und Hinweise: ./metrics.js
 import { PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import * as ort from 'onnxruntime-web/wasm';
-import { smoothFrames, detectPhases, computeMetrics, coachHints, PHASES } from './metrics.js';
+import { smoothFrames, detectPhases, computeMetrics, coachHints, takeawayBefore, PHASES } from './metrics.js';
 import { compareWithPros, swingscanHints } from './swingscan.js';
 import { estimateClub } from './club.js';
 
@@ -142,7 +142,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
 export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total }) {
   // Phasen müssen zeitlich aufsteigen; sonst bleiben sie, wie sie sind (Nutzer sieht die Zeiten).
-  const metrics = computeMetrics(sf, phases, W, H, opt.hand, opt.view, heuristic.address);
+  const metrics = computeMetrics(sf, phases, W, H, opt.hand, opt.view, takeawayBefore(sf, W, H, phases.toeUp));
   const pros = compareWithPros(sf, phases, W, H, opt.hand, opt.view);
   const hints = [...swingscanHints(pros, opt.view), ...coachHints(metrics, opt.view)];
   const club = sf.map((f) => estimateClub(f.lm, W, H));
