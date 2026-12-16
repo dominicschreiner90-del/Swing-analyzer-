@@ -1,1 +1,536 @@
-{"views":{},"rules_face":[]}
+{
+ "source": "SwingScan pro bank built from GolfDB 160px clips (CC BY-NC 4.0), driver, non-slow-motion",
+ "views": {
+  "face": {
+   "n_swings": 178,
+   "torso_norm_median": 0.135,
+   "stats": {
+    "ADDRESS": {
+     "hip_rotation_deg": {
+      "median": 0.0,
+      "stdev": 0.0,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 0.0,
+      "stdev": 0.0,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 0.0,
+      "stdev": 0.0,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -2.9134,
+      "stdev": 4.1159,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 171.148,
+      "stdev": 14.802,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 174.6091,
+      "stdev": 4.8723,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 174.4017,
+      "stdev": 5.1945,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.0,
+      "stdev": 0.0,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "TOE_UP": {
+     "hip_rotation_deg": {
+      "median": -0.1984,
+      "stdev": 25.0155,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 12.9884,
+      "stdev": 27.1253,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 13.4357,
+      "stdev": 9.9827,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -6.8828,
+      "stdev": 4.7769,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 153.5156,
+      "stdev": 19.5383,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 166.9808,
+      "stdev": 13.5249,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 175.2002,
+      "stdev": 4.25,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.1482,
+      "stdev": 0.0786,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "MID_BACKSWING": {
+     "hip_rotation_deg": {
+      "median": 0.695,
+      "stdev": 24.4761,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 15.6485,
+      "stdev": 29.0133,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 14.7649,
+      "stdev": 15.7538,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -6.1765,
+      "stdev": 4.978,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 143.8614,
+      "stdev": 24.2759,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 162.7438,
+      "stdev": 19.0979,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 174.4056,
+      "stdev": 4.5352,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.1877,
+      "stdev": 0.3471,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "TOP": {
+     "hip_rotation_deg": {
+      "median": 0.6448,
+      "stdev": 34.8902,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 10.6457,
+      "stdev": 40.2614,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 9.8038,
+      "stdev": 22.6553,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -5.7751,
+      "stdev": 5.1989,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 107.3003,
+      "stdev": 38.304,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 153.5625,
+      "stdev": 19.8294,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 169.9951,
+      "stdev": 7.6641,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.2394,
+      "stdev": 0.114,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "MID_DOWNSWING": {
+     "hip_rotation_deg": {
+      "median": 1.1082,
+      "stdev": 20.8426,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 9.5429,
+      "stdev": 20.7397,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 9.0148,
+      "stdev": 17.0334,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -7.0722,
+      "stdev": 5.0404,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 129.9204,
+      "stdev": 28.5443,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 159.2828,
+      "stdev": 17.0115,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 171.7349,
+      "stdev": 6.2584,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.1808,
+      "stdev": 0.3542,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "IMPACT": {
+     "hip_rotation_deg": {
+      "median": -3.2483,
+      "stdev": 5.1678,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": -11.4912,
+      "stdev": 7.2195,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": -8.2715,
+      "stdev": 7.9345,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -13.2227,
+      "stdev": 6.0301,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 163.0219,
+      "stdev": 33.7573,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 168.8304,
+      "stdev": 18.5324,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 172.2224,
+      "stdev": 5.9008,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.1726,
+      "stdev": 0.1112,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "MID_FOLLOW_THROUGH": {
+     "hip_rotation_deg": {
+      "median": -4.4591,
+      "stdev": 8.488,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": -20.1522,
+      "stdev": 12.1846,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": -15.695,
+      "stdev": 14.4147,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -15.6859,
+      "stdev": 6.9208,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 156.7514,
+      "stdev": 26.4604,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 157.2594,
+      "stdev": 26.4431,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 174.5039,
+      "stdev": 5.5362,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.1962,
+      "stdev": 0.1259,
+      "n": 177,
+      "angular": false
+     }
+    },
+    "FINISH": {
+     "hip_rotation_deg": {
+      "median": 9.9199,
+      "stdev": 68.7551,
+      "n": 178,
+      "angular": true
+     },
+     "shoulder_rotation_deg": {
+      "median": 17.4886,
+      "stdev": 71.7025,
+      "n": 178,
+      "angular": true
+     },
+     "x_factor_deg": {
+      "median": 5.2076,
+      "stdev": 46.6275,
+      "n": 178,
+      "angular": true
+     },
+     "spine_lean_deg": {
+      "median": -3.6915,
+      "stdev": 5.803,
+      "n": 178,
+      "angular": true
+     },
+     "lead_arm_angle_deg": {
+      "median": 88.779,
+      "stdev": 50.5562,
+      "n": 178,
+      "angular": true
+     },
+     "wrist_hinge_deg": {
+      "median": 160.5388,
+      "stdev": 21.9078,
+      "n": 178,
+      "angular": true
+     },
+     "lead_knee_flex_deg": {
+      "median": 165.5651,
+      "stdev": 10.7464,
+      "n": 178,
+      "angular": true
+     },
+     "head_movement": {
+      "median": 0.6661,
+      "stdev": 0.383,
+      "n": 177,
+      "angular": false
+     }
+    }
+   }
+  }
+ },
+ "rules_face": [
+  {
+   "name": "insufficient_backswing_turn",
+   "phase": "TOP",
+   "metric": "shoulder_rotation_deg",
+   "direction": "below",
+   "threshold": -58.26,
+   "severity": 3
+  },
+  {
+   "name": "excessive_backswing_turn",
+   "phase": "TOP",
+   "metric": "shoulder_rotation_deg",
+   "direction": "above",
+   "threshold": 58.26,
+   "severity": 2
+  },
+  {
+   "name": "hip_stall_at_impact",
+   "phase": "IMPACT",
+   "metric": "hip_rotation_deg",
+   "direction": "below",
+   "threshold": -7.66,
+   "severity": 3
+  },
+  {
+   "name": "early_extension_spine_loss",
+   "phase": "IMPACT",
+   "metric": "spine_lean_deg",
+   "direction": "above",
+   "threshold": 9.07,
+   "severity": 3
+  },
+  {
+   "name": "lead_arm_collapse",
+   "phase": "TOP",
+   "metric": "lead_arm_angle_deg",
+   "direction": "below",
+   "threshold": -57.09,
+   "severity": 2
+  },
+  {
+   "name": "lead_arm_collapse_mfq",
+   "phase": "MID_BACKSWING",
+   "metric": "lead_arm_angle_deg",
+   "direction": "below",
+   "threshold": -33.96,
+   "severity": 2
+  },
+  {
+   "name": "casting_wrist",
+   "phase": "MID_DOWNSWING",
+   "metric": "wrist_hinge_deg",
+   "direction": "above",
+   "threshold": 25.68,
+   "severity": 3
+  },
+  {
+   "name": "reverse_pivot_address",
+   "phase": "ADDRESS",
+   "metric": "spine_lean_deg",
+   "direction": "above",
+   "threshold": 6.17,
+   "severity": 2
+  },
+  {
+   "name": "head_dip",
+   "phase": "IMPACT",
+   "metric": "head_movement",
+   "direction": "above",
+   "threshold": 0.5185,
+   "severity": 2,
+   "threshold_original": 0.07
+  },
+  {
+   "name": "head_drift_backswing",
+   "phase": "TOP",
+   "metric": "head_movement",
+   "direction": "above",
+   "threshold": 0.5185,
+   "severity": 2,
+   "threshold_original": 0.07
+  },
+  {
+   "name": "knee_flex_lost_top",
+   "phase": "TOP",
+   "metric": "lead_knee_flex_deg",
+   "direction": "above",
+   "threshold": 10.28,
+   "severity": 2
+  },
+  {
+   "name": "insufficient_x_factor",
+   "phase": "TOP",
+   "metric": "x_factor_deg",
+   "direction": "below",
+   "threshold": -36.24,
+   "severity": 2
+  },
+  {
+   "name": "wrist_hinge_lost_top",
+   "phase": "TOP",
+   "metric": "wrist_hinge_deg",
+   "direction": "above",
+   "threshold": 32.15,
+   "severity": 2
+  },
+  {
+   "name": "hip_rotation_early_release",
+   "phase": "MID_DOWNSWING",
+   "metric": "hip_rotation_deg",
+   "direction": "below",
+   "threshold": -23.82,
+   "severity": 2
+  },
+  {
+   "name": "head_up_finish",
+   "phase": "FINISH",
+   "metric": "head_movement",
+   "direction": "above",
+   "threshold": 0.6667,
+   "severity": 1,
+   "threshold_original": 0.09
+  }
+ ]
+}

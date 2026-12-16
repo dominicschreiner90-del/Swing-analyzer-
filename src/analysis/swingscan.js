@@ -5,14 +5,14 @@
 // Profi-Werte: probank.json, mit SwingScan-Code aus GolfDB berechnet (scripts/calibrate_bank.py).
 // Unterschiede zu SwingScan: Rechnung in Pixeln (kein Verzerren bei Hochkant-Video),
 // Kopfbewegung in Torsolängen statt Bildanteil (Schwelle entsprechend umgerechnet).
-import BANK from './probank.json';
+import BANK from './probank.json' with { type: 'json' };
 
 export const EVENT_KEYS = { ADDRESS: 'address', TOE_UP: 'toeUp', MID_BACKSWING: 'midBack', TOP: 'top', MID_DOWNSWING: 'midDown', IMPACT: 'impact', MID_FOLLOW_THROUGH: 'midFollow', FINISH: 'finish' };
 
 export const METRIC_LABELS = {
-  hip_rotation_deg: 'Hüftlinie, Drehung zur Ansprache',
-  shoulder_rotation_deg: 'Schulterlinie, Drehung zur Ansprache',
-  x_factor_deg: 'X-Faktor (Schulter minus Hüfte)',
+  hip_rotation_deg: 'Hüftlinie im Bild, Winkel zur Ansprache',
+  shoulder_rotation_deg: 'Schulterlinie im Bild, Winkel zur Ansprache',
+  x_factor_deg: 'Schulter- minus Hüftlinie im Bild',
   spine_lean_deg: 'Wirbelsäulen-Neigung',
   lead_arm_angle_deg: 'Lead-Arm (Ellbogenwinkel)',
   wrist_hinge_deg: 'Handgelenk-Winkel',
