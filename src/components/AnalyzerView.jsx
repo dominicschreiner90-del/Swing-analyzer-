@@ -29,8 +29,8 @@ import SwingWorkflowControls from './SwingWorkflowControls';
 import { videoSavingEnabled } from '../utils/storage';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import AnalysisPanel from './AnalysisPanel';
-import { analyzeVideo, PHASE_TO_P } from '../analysis/engine.js';
-import { drawAnalysis } from '../analysis/overlay.js';
+import { analyzeVideo, buildResult, PHASE_TO_P } from '../analysis/engine.js';
+import { drawAnalysis, nearestFrame } from '../analysis/overlay.js';
 import { PHASES } from '../analysis/metrics.js';
 
 // The floating control bar is sized by a single scale factor rather than an
@@ -156,6 +156,18 @@ export default function AnalyzerView({
     (side === 'left' ? leftRef : rightRef).current?.seekTo?.(result.sf[result.phases.address].t);
   }, [activeScreen, leftVideo, rightVideo, onSetMarker, leftRef, rightRef]);
 
+  // Nach Verschieben der P-Marker: Messwerte mit den Marker-Zeiten neu berechnen.
+  const recomputeFromMarkers = useCallback(() => {
+    const side = activeScreen, r = analyses[side];
+    if (!r) return;
+    const phases = { ...r.phases };
+    for (const p of PHASES) {
+      const m = markers[side].find((x) => x.index === PHASE_TO_P[p.key]);
+      if (m) phases[p.key] = nearestFrame(r.sf, m.time);
+    }
+    setAnalyses((a) => ({ ...a, [side]: { ...buildResult({ ...r, phases }), src: r.src } }));
+  }, [activeScreen, analyses, markers]);
+
   const [barScale, setBarScale] = useState(readBarScale);
   const barRef = useRef(null);
 
@@ -252,6 +264,7 @@ export default function AnalyzerView({
         hasVideo={!!(activeScreen === 'left' ? leftVideo : rightVideo)}
         result={analyses[activeScreen]}
         onRun={runAnalysis}
+        onRecompute={recomputeFromMarkers}
         onJump={(t) => (activeScreen === 'left' ? leftRef : rightRef).current?.seekTo?.(t)}
         show={overlayShow}
         setShow={setOverlayShow}

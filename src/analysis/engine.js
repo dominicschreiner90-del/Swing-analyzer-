@@ -141,6 +141,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 }
 
 export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total }) {
+  // Phasen müssen zeitlich aufsteigen; sonst bleiben sie, wie sie sind (Nutzer sieht die Zeiten).
   const metrics = computeMetrics(sf, phases, W, H, opt.hand, opt.view, heuristic.address);
   const pros = compareWithPros(sf, phases, W, H, opt.hand, opt.view);
   const hints = [...swingscanHints(pros, opt.view), ...coachHints(metrics, opt.view)];

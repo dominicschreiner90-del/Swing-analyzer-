@@ -31,7 +31,7 @@ const Select = ({ label, value, onChange, children }) => (
   </label>
 );
 
-export default function AnalysisPanel({ open, onClose, side, hasVideo, result, onRun, onJump, show, setShow }) {
+export default function AnalysisPanel({ open, onClose, side, hasVideo, result, onRun, onRecompute, onJump, show, setShow }) {
   const [s, setS] = useState(readSettings);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
@@ -113,7 +113,8 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-gray-400 mt-1">% = Sicherheit von SwingNet. Falsch? Marker in der Zeitleiste verschieben.</p>
+              <p className="text-xs text-gray-400 mt-1">% = Sicherheit von SwingNet. Falsch? Marker in der Zeitleiste neu setzen, dann:</p>
+              <button onClick={onRecompute} className="mt-1 min-h-11 w-full rounded-lg bg-gray-800 border border-gray-700">Mit meinen Markern neu berechnen</button>
             </section>
 
             <section>
