@@ -6,8 +6,8 @@ import { METRIC_LABELS } from '../analysis/swingscan.js';
 const EV = { ADDRESS: 0, TOE_UP: 1, MID_BACKSWING: 2, TOP: 3, MID_DOWNSWING: 4, IMPACT: 5, MID_FOLLOW_THROUGH: 6, FINISH: 7 };
 const SETTINGS_KEY = 'swing_analysis_settings';
 function readSettings() {
-  try { return { view: '', hand: '', model: 'full', rate: 60, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
-  catch { return { view: '', hand: '', model: 'full', rate: 60 }; }
+  try { return { view: '', hand: '', model: 'full', rate: 30, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
+  catch { return { view: '', hand: '', model: 'full', rate: 30 }; }
 }
 
 const fmt = (v, unit) => {
@@ -63,6 +63,7 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
 
       <div className="p-4 space-y-5">
         {!hasVideo && <p className="text-amber-300">Lade zuerst ein Video (Plus-Symbol in der Mitte des Bildes).</p>}
+        <p className="text-xs text-gray-400">Tipp: Video vorher auf den Schwung kürzen (Schere bei den Werkzeugen, ggf. erst Stift-Symbol oben antippen: Anfang und Ende setzen). Dann geht die Analyse viel schneller.</p>
         <div className="grid grid-cols-2 gap-3">
           <Select label="Kamera-Position" value={s.view} onChange={(v) => update('view', v)}>
             <option value="">Bitte wählen</option><option value="face">Von vorne</option><option value="dtl">Von hinten (Down-the-line)</option>

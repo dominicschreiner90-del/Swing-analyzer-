@@ -83,6 +83,66 @@ async function seek(video, t) {
   }
 }
 
+// Video läuft langsam durch, jedes gezeigte Bild wird ausgewertet (schneller als Bild für Bild suchen).
+// Die Geschwindigkeit passt sich an, damit mindestens `rate` Bilder pro Videosekunde ausgewertet werden.
+function playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0) {
+  return new Promise((resolve, reject) => {
+    const dur = Math.min(video.duration, opt.end ?? Infinity);
+    const t1 = video.currentTime;
+    let lastT = -1, nextSn = 0, lastTs = -1, count = 0, winStart = performance.now(), winMedia = t1;
+    video.playbackRate = 0.5;
+    const finish = () => { video.pause(); resolve(); };
+    const onFrame = (now, meta) => {
+      try {
+        if (token.cancelled) { video.pause(); reject(new Error('Abgebrochen')); return; }
+        const t = meta.mediaTime;
+        if (t - lastT >= 0.9 / rate) {
+          lastT = t;
+          const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
+          const r = lmk.detectForVideo(video, ts);
+          frames.push({ t, lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null, wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null });
+          if (t >= nextSn) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(frames.length - 1); nextSn = t + snStep * 0.95; }
+          count++;
+        }
+        // Alle ~0,5 s Geschwindigkeit anpassen.
+        const el = (performance.now() - winStart) / 1000;
+        if (el > 0.5) {
+          const mediaFps = count / Math.max(1e-3, t - winMedia);
+          if (mediaFps < rate * 0.85) video.playbackRate = Math.max(0.0625, video.playbackRate * 0.7);
+          else if (mediaFps > rate * 1.3 && video.playbackRate < 1) video.playbackRate = Math.min(1, video.playbackRate * 1.25);
+          winStart = performance.now(); winMedia = t; count = 0;
+          const left = ((performance.now() - t0) / 1000) * (dur - t) / Math.max(0.01, t - t1);
+          onProgress({ done: t - t1, total: dur - t1, text: `${t.toFixed(1)} von ${dur.toFixed(1)} s, noch ca. ${Math.ceil(left)} s` });
+        }
+        if (video.ended || t >= dur - 0.02) { finish(); return; }
+        video.requestVideoFrameCallback(onFrame);
+      } catch (e) { video.pause(); reject(e); }
+    };
+    video.addEventListener('ended', finish, { once: true });
+    video.requestVideoFrameCallback(onFrame);
+    video.play().catch(reject);
+  });
+}
+
+// Ersatz für Browser ohne requestVideoFrameCallback: Bild für Bild suchen.
+async function seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0) {
+  const t1 = opt.start ?? 0, dur = Math.min(video.duration, opt.end ?? Infinity), n = Math.floor((dur - t1) * rate) + 1, snEvery = Math.max(1, Math.round(snStep * rate));
+  let lastTs = -1;
+  for (let i = 0; i < n; i++) {
+    if (token.cancelled) throw new Error('Abgebrochen');
+    const t = Math.min(dur - 0.001, t1 + i / rate);
+    await seek(video, t);
+    const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
+    const r = lmk.detectForVideo(video, ts);
+    frames.push({ t, lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null, wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null });
+    if (i % snEvery === 0) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(i); }
+    if (i % 3 === 0) {
+      const left = ((performance.now() - t0) / (i + 1)) * (n - i - 1) / 1000;
+      onProgress({ done: i + 1, total: n, text: `Bild ${i + 1} von ${n}, noch ca. ${Math.ceil(left)} s` });
+    }
+  }
+}
+
 /**
  * @param {string} src  Video-URL
  * @param {{view:'face'|'dtl', hand:'right'|'left', model:'full'|'heavy', rate:number, swingnetRate:number}} opt
@@ -95,42 +155,32 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+  video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  document.body.appendChild(video);
   video.src = src;
   await once(video, 'loadedmetadata');
   if (video.readyState < 2) await once(video, 'loadeddata');
-  const W = video.videoWidth, H = video.videoHeight, dur = video.duration;
+  const W = video.videoWidth, H = video.videoHeight;
 
   const c160 = document.createElement('canvas'); c160.width = SN; c160.height = SN;
   const ctx160 = c160.getContext('2d', { willReadFrequently: true });
 
-  const rate = opt.rate, n = Math.floor(dur * rate) + 1;
-  const snEvery = Math.max(1, Math.round(rate / opt.swingnetRate));
+  const rate = opt.rate, snStep = 1 / opt.swingnetRate;
   const frames = [], snImages = [], snFrameIdx = [];
-  let lastTs = -1;
   const t0 = performance.now();
-  for (let i = 0; i < n; i++) {
-    if (token.cancelled) throw new Error('Abgebrochen');
-    const t = Math.min(dur - 0.001, i / rate);
-    await seek(video, t);
-    const ts = Math.max(lastTs + 1, Math.round(t * 1000)); lastTs = ts;
-    const r = lmk.detectForVideo(video, ts);
-    frames.push({
-      t,
-      lm: r.landmarks?.[0]?.map((p) => [p.x, p.y, p.visibility ?? 1]) ?? null,
-      wl: r.worldLandmarks?.[0]?.map((p) => [p.x, p.y, p.z]) ?? null,
-    });
-    if (i % snEvery === 0) { snImages.push(grab160(video, ctx160)); snFrameIdx.push(i); }
-    if (i % 3 === 0) {
-      const left = ((performance.now() - t0) / (i + 1)) * (n - i - 1) / 1000;
-      onProgress({ done: i + 1, total: n, text: `Bild ${i + 1} von ${n}, noch ca. ${Math.ceil(left)} s` });
-    }
+  if (video.requestVideoFrameCallback) {
+    if (opt.start) await seek(video, opt.start);
+    await playThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0);
+  } else {
+    await seekThrough(video, opt, rate, snStep, lmk, frames, snImages, snFrameIdx, ctx160, onProgress, token, t0);
   }
   video.removeAttribute('src'); video.load();
 
+  video.remove();
   const found = frames.filter((f) => f.lm).length;
   if (found < 10) throw new Error(`Nur in ${found} Bildern eine Person erkannt. Bitte den ganzen Körper filmen.`);
 
-  onProgress({ done: n, total: n, text: 'SwingNet sucht die Schwungphasen …' });
+  onProgress({ done: 1, total: 1, text: 'SwingNet sucht die Schwungphasen …' });
   const sf = smoothFrames(frames);
   const heuristic = detectPhases(sf, W, H, opt.hand);
   const sn = await runSwingNet(snImages);

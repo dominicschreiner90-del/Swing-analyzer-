@@ -150,11 +150,13 @@ export default function AnalyzerView({
   const runAnalysis = useCallback(async (opt, onProgress, token) => {
     const side = activeScreen;
     const src = side === 'left' ? leftVideo : rightVideo;
-    const result = await analyzeVideo(src, opt, onProgress, token);
+    // Gekürzter Bereich (Swingstr-Trim) wird übernommen: nur der Schwung wird analysiert.
+    const trim = trims?.[side] || {};
+    const result = await analyzeVideo(src, { ...opt, start: trim.start ?? undefined, end: trim.end ?? undefined }, onProgress, token);
     setAnalyses((a) => ({ ...a, [side]: { ...result, src } }));
     PHASES.forEach((p) => onSetMarker(PHASE_TO_P[p.key], result.sf[result.phases[p.key]].t));
     (side === 'left' ? leftRef : rightRef).current?.seekTo?.(result.sf[result.phases.address].t);
-  }, [activeScreen, leftVideo, rightVideo, onSetMarker, leftRef, rightRef]);
+  }, [activeScreen, leftVideo, rightVideo, onSetMarker, leftRef, rightRef, trims]);
 
   // Nach Verschieben der P-Marker: Messwerte mit den Marker-Zeiten neu berechnen.
   const recomputeFromMarkers = useCallback(() => {
