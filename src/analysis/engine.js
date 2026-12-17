@@ -194,6 +194,10 @@ export async function analyzeVideo(src, opt, onProgress, token) {
   await once(video, 'loadedmetadata');
   if (video.readyState < 2) await once(video, 'loadeddata');
   const W = video.videoWidth, H = video.videoHeight;
+  await seek(video, Math.min(video.duration * 0.5, video.duration - 0.1));
+  { const c = document.createElement('canvas'); c.width = 32; c.height = 32; const g = c.getContext('2d'); g.drawImage(video, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]);
+    if (m === 0) { video.remove(); throw new Error('Der Browser liefert nur schwarze Bilder (vermutlich Schutz vor Fingerabdrücken, z. B. in Firefox). Bitte Chrome nutzen oder den Schutz für diese Seite ausschalten.'); } }
 
   const c160 = document.createElement('canvas'); c160.width = SN; c160.height = SN;
   const ctx160 = c160.getContext('2d', { willReadFrequently: true });
