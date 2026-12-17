@@ -42,7 +42,8 @@ function frameCanvas(video) {
 async function getSwingNet() {
   if (swingnet) return swingnet;
   ort.env.wasm.wasmPaths = abs('ort/');
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  // Mehrere Threads lieferten im Test falsche Ergebnisse (Sicherheit ~0), darum bewusst nur ein Thread.
+  ort.env.wasm.numThreads = 1;
   swingnet = await ort.InferenceSession.create(abs('models/swingnet.onnx'), { executionProviders: ['wasm'] });
   return swingnet;
 }
@@ -112,17 +113,21 @@ function bestOrdered(probs) {
   return { idx, total: score[K - 1][idx[K - 1]] };
 }
 
-async function runSwingNet(images) {
-  // GolfDB besteht überwiegend aus Rechtshändern: Bild normal und gespiegelt auswerten, das sicherere Ergebnis nehmen.
-  const candidates = [];
-  for (const mirrored of [false, true]) {
+async function runSwingNet(images, hand) {
+  // GolfDB besteht überwiegend aus Rechtshändern: Linkshänder zuerst gespiegelt auswerten.
+  // Nur wenn SwingNet dabei unsicher ist (mittlere Sicherheit der Schwungmitte < 50 %), zusätzlich die andere Seite probieren.
+  const order = hand === 'left' ? [true, false] : [false, true];
+  let best = null;
+  for (const mirrored of order) {
     const probs = await swingNetProbs(mirrored ? images.map(flipImage) : images);
     const { idx, total } = bestOrdered(probs);
-    candidates.push({ mirrored, total, res: idx.map((t, k) => ({ index: t, confidence: probs[t][k] })) });
+    const res = idx.map((t, k) => ({ index: t, confidence: probs[t][k] }));
+    const mid = res.slice(1, 7).reduce((a, r) => a + r.confidence, 0) / 6;
+    if (!best || total > best.total) best = { mirrored, total, res };
+    if (mid >= 0.5) break;
   }
-  const best = candidates[0].total >= candidates[1].total ? candidates[0] : candidates[1];
-  const res = best.res; res.mirrored = best.mirrored;
-  return res;
+  best.res.mirrored = best.mirrored;
+  return best.res;
 }
 
 function once(el, ev) { return new Promise((r) => el.addEventListener(ev, r, { once: true })); }
@@ -317,7 +322,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
   const tSn = performance.now();
   const sf = smoothFrames(frames);
   const heuristic = detectPhases(sf, W, H, opt.hand);
-  const sn = await runSwingNet(snImages);
+  const sn = await runSwingNet(snImages, opt.hand);
   const phases = {}, confidence = {};
   PHASES.forEach((p, k) => { phases[p.key] = snFrameIdx[sn[k].index]; confidence[p.key] = sn[k].confidence; });
 
