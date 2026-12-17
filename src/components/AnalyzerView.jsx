@@ -131,6 +131,7 @@ export default function AnalyzerView({
   const timelinePoints = aligned ? Object.fromEntries(['left', 'right'].map((side) => [side, markers[side].find((m) => m.index === workflow.comparison.anchorPosition - 1)?.time ?? null])) : syncPoints;
   const timelineHasOffset = aligned ? timelinePoints.left != null && timelinePoints.right != null : hasSyncOffset;
   const timelineOffset = aligned && timelineHasOffset ? timelinePoints.left - timelinePoints.right : syncOffset;
+  const [trimBar, setTrimBar] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   useEscapeClose(headerMenuOpen, () => setHeaderMenuOpen(false));
   const [editingToolsOpen, setEditingToolsOpen] = useState(false);
@@ -259,9 +260,20 @@ export default function AnalyzerView({
         workflow={workflow}
       />
 
+      {trimBar && !analysisOpen && (
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 flex gap-2 bg-gray-900/95 border border-gray-700 rounded-xl p-2 shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <button className="px-3 h-11 rounded-lg bg-gray-800 text-sm" onClick={() => onSetTrim('start')}>Anfang setzen</button>
+          <button className="px-3 h-11 rounded-lg bg-gray-800 text-sm" onClick={() => onSetTrim('end')}>Ende setzen</button>
+          <button className="px-3 h-11 rounded-lg bg-purple-600 text-sm" onClick={() => { setTrimBar(false); setAnalysisOpen(true); }}>Fertig</button>
+        </div>
+      )}
+
       <AnalysisPanel
         open={analysisOpen}
         onClose={() => setAnalysisOpen(false)}
+        onPickRange={() => { setAnalysisOpen(false); setTrimBar(true); }}
+        trim={activeTrim}
+        onClearTrim={onClearTrim}
         side={activeScreen}
         hasVideo={!!(activeScreen === 'left' ? leftVideo : rightVideo)}
         result={analyses[activeScreen]}

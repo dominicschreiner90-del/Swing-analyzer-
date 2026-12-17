@@ -31,7 +31,7 @@ const Select = ({ label, value, onChange, children }) => (
   </label>
 );
 
-export default function AnalysisPanel({ open, onClose, side, hasVideo, result, onRun, onRecompute, onJump, show, setShow }) {
+export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClearTrim, side, hasVideo, result, onRun, onRecompute, onJump, show, setShow }) {
   const [s, setS] = useState(readSettings);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
@@ -63,7 +63,13 @@ export default function AnalysisPanel({ open, onClose, side, hasVideo, result, o
 
       <div className="p-4 space-y-5">
         {!hasVideo && <p className="text-amber-300">Lade zuerst ein Video (Plus-Symbol in der Mitte des Bildes).</p>}
-        <p className="text-xs text-gray-400">Die App sucht den Schwung im Video selbst und analysiert nur diesen Teil. Wenn du das Video vorher kürzt (Schere), nimmt sie deinen Bereich.</p>
+        <p className="text-xs text-gray-400">Die App sucht den Schwung im Video selbst und analysiert nur diesen Teil. Du kannst den Bereich auch selbst festlegen:</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="px-3 h-10 rounded-lg bg-gray-800" onClick={onPickRange}>Anfang/Ende wählen</button>
+          {trim?.start != null && <button className="px-3 h-10 rounded-lg bg-gray-800" onClick={onClearTrim}>Bereich löschen</button>}
+          <span className="text-xs text-gray-400">{trim?.start != null && trim?.end != null ? `Bereich: ${Number(trim.start).toFixed(1)}–${Number(trim.end).toFixed(1)} s` : 'Kein Bereich gesetzt'}</span>
+        </div>
+        <p className="text-xs text-gray-500">Dann Video an die Stelle schieben und „Anfang setzen“ bzw. „Ende setzen“ tippen.</p>
         <div className="grid grid-cols-2 gap-3">
           <Select label="Kamera-Position" value={s.view} onChange={(v) => update('view', v)}>
             <option value="">Bitte wählen</option><option value="face">Von vorne</option><option value="dtl">Von hinten (Down-the-line)</option>
