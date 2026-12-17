@@ -276,6 +276,18 @@ export async function probeDetection(src, modelKey = 'full') {
     if (video.readyState < 2) await once(video, 'loadeddata');
     const W = video.videoWidth, H = video.videoHeight, D = video.duration;
     lines.push(`Video: ${W}x${H}, ${D.toFixed(1)} s`);
+    // Bildquellen-Test: welche Methode liefert ein nicht-schwarzes Bild?
+    const bright = (srcEl) => { const c = document.createElement('canvas'); c.width = 48; c.height = 85; const g = c.getContext('2d'); g.drawImage(srcEl, 0, 0, 48, 85); const d = g.getImageData(0, 0, 48, 85).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return Math.round(sum / (d.length / 4) / 3); };
+    const tryB = async (label, fn) => { try { lines.push(`Bildquelle ${label}: Helligkeit ${await fn()}`); } catch (e) { lines.push(`Bildquelle ${label}: Fehler ${e.message || e}`); } };
+    await seek(video, D * 0.5);
+    await tryB('Video unsichtbar', async () => bright(video));
+    video.style.cssText = 'position:fixed;right:0;bottom:0;width:90px;height:auto;opacity:1;z-index:100000;pointer-events:none';
+    await new Promise((r) => setTimeout(r, 300));
+    await seek(video, D * 0.4);
+    await tryB('Video sichtbar', async () => bright(video));
+    await tryB('ImageBitmap', async () => bright(await createImageBitmap(video)));
+    await tryB('nach Abspielen', async () => { await video.play(); await new Promise((r) => setTimeout(r, 600)); const b = bright(video); video.pause(); return b; });
+    await tryB('WebCodecs', async () => ('VideoDecoder' in window ? 'vorhanden' : 'fehlt'));
     const fs = await FilesetResolver.forVisionTasks(abs('mediapipe'));
     for (const delegate of ['CPU', 'GPU']) {
       let lmk;
