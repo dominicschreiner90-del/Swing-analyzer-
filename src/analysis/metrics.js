@@ -253,12 +253,12 @@ export function computeMetrics(sf, ph, W, H, hand, view, takeaway = ph.address) 
 // ---------- Coach-Hinweise ----------
 // Jeder Hinweis nennt seine Quelle. Eigene Schwellen sind als "ohne Quelle" markiert.
 
-export function coachHints(metrics, view) {
+export function coachHints(metrics, view, o = {}) {
   const v = Object.fromEntries(metrics.map((x) => [x.key, x.value]));
   const h = [];
   const ok = (x) => Number.isFinite(x);
 
-  if (ok(v.tempo)) {
+  if (ok(v.tempo) && !o.noTempo) {
     if (v.tempo < 2.7 || v.tempo > 5.1) {
       h.push({ level: 'warn', title: `Tempo ${v.tempo.toFixed(1).replace(".", ",")} : 1`,
         text: `Tour-Spieler liegen im Schnitt bei 3,7 bis 3,9 : 1. Zwei Drittel liegen zwischen 2,7 und 5,1 : 1 (Männer, Driver). ${v.tempo < 2.7 ? 'Dein Rückschwung ist im Verhältnis kurz.' : 'Dein Rückschwung ist im Verhältnis lang.'}`,

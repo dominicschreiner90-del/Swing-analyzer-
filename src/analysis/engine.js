@@ -337,8 +337,10 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total }) {
   // Phasen müssen zeitlich aufsteigen; sonst bleiben sie, wie sie sind (Nutzer sieht die Zeiten).
   const metrics = computeMetrics(sf, phases, W, H, opt.hand, opt.view, takeawayBefore(sf, W, H, phases.toeUp));
-  const pros = compareWithPros(sf, phases, W, H, opt.hand, opt.view);
-  const hints = [...swingscanHints(pros, opt.view), ...coachHints(metrics, opt.view)];
+  // Profi-Werte und Tempo-Bereich gelten nur für den Driver (Quelle der Bereiche: Männer, Driver).
+  const driver = (opt.club || 'driver') === 'driver';
+  const pros = driver ? compareWithPros(sf, phases, W, H, opt.hand, opt.view) : null;
+  const hints = driver ? [...swingscanHints(pros, opt.view), ...coachHints(metrics, opt.view)] : coachHints(metrics, opt.view, { noTempo: true });
   const club = sf.map((f) => estimateClub(f.lm, W, H));
   return { sf, W, H, opt, phases, heuristic, confidence, found, total, metrics, hints, pros, club };
 }

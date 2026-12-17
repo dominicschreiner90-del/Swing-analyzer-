@@ -7,8 +7,8 @@ import { METRIC_LABELS } from '../analysis/swingscan.js';
 const EV = { ADDRESS: 0, TOE_UP: 1, MID_BACKSWING: 2, TOP: 3, MID_DOWNSWING: 4, IMPACT: 5, MID_FOLLOW_THROUGH: 6, FINISH: 7 };
 const SETTINGS_KEY = 'swing_analysis_settings';
 function readSettings() {
-  try { return { view: '', hand: '', model: 'full', rate: 30, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
-  catch { return { view: '', hand: '', model: 'full', rate: 30 }; }
+  try { return { view: '', hand: '', club: 'driver', model: 'full', rate: 30, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
+  catch { return { view: '', hand: '', club: 'driver', model: 'full', rate: 30 }; }
 }
 
 const fmt = (v, unit) => {
@@ -52,7 +52,7 @@ export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClea
   const run = async () => {
     setError(''); token.current = { cancelled: false };
     try {
-      await onRun({ view: s.view, hand: s.hand, model: s.model, rate: +s.rate, swingnetRate: 30 }, setProgress, token.current);
+      await onRun({ view: s.view, hand: s.hand, club: s.club, model: s.model, rate: +s.rate, swingnetRate: 30 }, setProgress, token.current);
     } catch (e) {
       console.error(e); setError(e.message || String(e));
     } finally { setProgress(null); }
@@ -86,6 +86,9 @@ export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClea
           </Select>
           <Select label="Schlaghand" value={s.hand} onChange={(v) => update('hand', v)}>
             <option value="">Bitte wählen</option><option value="right">Rechtshänder</option><option value="left">Linkshänder</option>
+          </Select>
+          <Select label="Schläger" value={s.club} onChange={(v) => update('club', v)}>
+            <option value="driver">Driver</option><option value="other">Eisen / Wedge / Holz</option>
           </Select>
           <Select label="Genauigkeit" value={s.model} onChange={(v) => update('model', v)}>
             <option value="lite">Schnell</option><option value="full">Normal</option><option value="heavy">Hoch (langsamer)</option>
@@ -163,6 +166,10 @@ export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClea
               </table>
             </section>
           </>
+        )}
+
+        {result && !result.pros && (
+          <p className="text-xs text-gray-400">Kein Profi-Vergleich: Die Vergleichswerte gibt es nur für den Driver (GolfDB hat nur 23 Wedge-Schwünge, zu wenige). Die Messwerte oben gelten trotzdem für deinen Schwung, zum Beispiel zum Vergleich deiner eigenen Schwünge untereinander.</p>
         )}
 
         {result?.pros && (
