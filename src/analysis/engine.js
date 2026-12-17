@@ -63,7 +63,16 @@ function grab160(video, ctx) {
   return ctx.getImageData(0, 0, SN, SN).data;
 }
 
-async function runSwingNet(images) {
+function flipImage(d) {
+  const o = new Uint8ClampedArray(d.length);
+  for (let y = 0; y < SN; y++) for (let x = 0; x < SN; x++) {
+    const i = (y * SN + x) * 4, j = (y * SN + (SN - 1 - x)) * 4;
+    o[i] = d[j]; o[i + 1] = d[j + 1]; o[i + 2] = d[j + 2]; o[i + 3] = 255;
+  }
+  return o;
+}
+
+async function swingNetProbs(images) {
   const s = await getSwingNet();
   const T = images.length, px = SN * SN, probs = [];
   // Wie im Original in Blöcken zu 64 Bildern.
@@ -80,12 +89,40 @@ async function runSwingNet(images) {
     const p = out.probs.data;
     for (let t = 0; t < n; t++) probs.push(Array.from(p.subarray(t * 9, t * 9 + 9)));
   }
-  // Wie im Original: für jedes der 8 Ereignisse das Bild mit der höchsten Wahrscheinlichkeit.
-  return PHASES.map((_, k) => {
-    let best = 0;
-    for (let t = 1; t < T; t++) if (probs[t][k] > probs[best][k]) best = t;
-    return { index: best, confidence: probs[best][k] };
-  });
+  return probs;
+}
+
+// Die 8 Ereignisse kommen im Schwung immer in dieser Reihenfolge. Darum wird die beste ZEITLICH AUFSTEIGENDE
+// Folge gesucht (Summe der Log-Wahrscheinlichkeiten maximal) statt für jedes Ereignis einzeln das Maximum zu nehmen.
+// Das ist eine eigene Ergänzung zum GolfDB-Skript (dort Einzel-Maximum), ohne Quelle.
+function bestOrdered(probs) {
+  const T = probs.length, K = PHASES.length, L = (t, k) => Math.log(probs[t][k] + 1e-6);
+  const score = Array.from({ length: K }, () => new Float64Array(T).fill(-Infinity)), from = Array.from({ length: K }, () => new Int32Array(T));
+  for (let t = 0; t < T; t++) score[0][t] = L(t, 0);
+  for (let k = 1; k < K; k++) {
+    let bestV = -Infinity, bestI = -1;
+    for (let t = 0; t < T; t++) {
+      if (t > 0 && score[k - 1][t - 1] > bestV) { bestV = score[k - 1][t - 1]; bestI = t - 1; }
+      if (bestI >= 0) { score[k][t] = bestV + L(t, k); from[k][t] = bestI; }
+    }
+  }
+  let t = 0; for (let i = 1; i < T; i++) if (score[K - 1][i] > score[K - 1][t]) t = i;
+  const idx = new Array(K);
+  for (let k = K - 1; k >= 0; k--) { idx[k] = t; t = from[k][t]; }
+  return { idx, total: score[K - 1][idx[K - 1]] };
+}
+
+async function runSwingNet(images) {
+  // GolfDB besteht überwiegend aus Rechtshändern: Bild normal und gespiegelt auswerten, das sicherere Ergebnis nehmen.
+  const candidates = [];
+  for (const mirrored of [false, true]) {
+    const probs = await swingNetProbs(mirrored ? images.map(flipImage) : images);
+    const { idx, total } = bestOrdered(probs);
+    candidates.push({ mirrored, total, res: idx.map((t, k) => ({ index: t, confidence: probs[t][k] })) });
+  }
+  const best = candidates[0].total >= candidates[1].total ? candidates[0] : candidates[1];
+  const res = best.res; res.mirrored = best.mirrored;
+  return res;
 }
 
 function once(el, ev) { return new Promise((r) => el.addEventListener(ev, r, { once: true })); }
@@ -286,6 +323,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const t2 = performance.now();
   const res = buildResult({ sf, W, H, opt, phases, heuristic, confidence, found, total: frames.length });
+  timing.mirrored = !!sn.mirrored;
   timing.swingnetS = Math.round((t2 - tSn) / 100) / 10;
   return { ...res, timing };
 }
