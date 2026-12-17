@@ -299,6 +299,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
   };
 
   // Golfer-Ausschnitt für SwingNet: Körperpunkte an einigen Stellen messen, Rahmen mit Rand darum legen.
+  onProgress({ done: 0, total: 1, text: 'Suche den Golfer im Bild …' });
   snCrop = opt.noCrop ? null : await estimateCrop(video, opt, W, H);
   timing.crop = snCrop ? `${Math.round(snCrop.w)}x${Math.round(snCrop.h)} von ${W}x${H}` : 'kein Zuschnitt';
 
