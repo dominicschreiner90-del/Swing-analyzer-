@@ -215,7 +215,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
       } catch (e) {
         // GPU liefert auf manchen Handys nichts: einmal mit CPU neu versuchen.
         if (e instanceof NoPersonError && !cpu) { console.warn('Keine Person mit GPU, versuche CPU'); timing.delegate = 'CPU (GPU ohne Ergebnis)'; continue; }
-        if (e instanceof NoPersonError) throw new Error('In den ersten 40 Bildern wurde keine Person erkannt. Bitte den ganzen Körper filmen oder den Bereich mit der Schere auf den Schwung kürzen.');
+        if (e instanceof NoPersonError) throw new Error('In den ersten 40 Bildern wurde keine Person erkannt. Bitte den ganzen Körper filmen oder unter „Anfang/Ende wählen“ den Bereich auf den Schwung eingrenzen.');
         throw e;
       } finally { lmk.close(); }
     }
@@ -270,7 +270,7 @@ export async function probeDetection(src, modelKey = 'full') {
   video.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:auto;opacity:0.01;pointer-events:none;z-index:-1';
   document.body.appendChild(video);
   video.src = src;
-  const lines = []; let best = null;
+  const lines = []; let best = null, thumb = null;
   try {
     await once(video, 'loadedmetadata');
     if (video.readyState < 2) await once(video, 'loadeddata');
@@ -293,7 +293,14 @@ export async function probeDetection(src, modelKey = 'full') {
           const c = document.createElement('canvas'); c.width = Math.round(W * r); c.height = Math.round(H * r);
           c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
           n++;
-          const res = lmk.detect(c);
+          if (!thumb) {
+            thumb = (() => { const t = document.createElement('canvas'); t.width = 270; t.height = Math.round(270 * H / W); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.6); })();
+            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let sum = 0, cnt = 0;
+            for (let i = 0; i < d.length; i += 4000) { sum += d[i] + d[i + 1] + d[i + 2]; cnt += 3; }
+            lines.push(`Bildhelligkeit (0–255): ${(sum / cnt).toFixed(0)} ${sum / cnt < 3 ? '→ Bild ist schwarz!' : ''}`);
+          }
+          let res = lmk.detect(c);
+          if (!res.landmarks?.[0] && maxSide === 1280) { try { const v = lmk.detect(video); if (v.landmarks?.[0]) { lines.push(`${delegate}: direkt aus dem Video erkannt`); res = v; } } catch { /* egal */ } }
           if (res.landmarks?.[0]) {
             hits++;
             if (!best) {
@@ -309,5 +316,5 @@ export async function probeDetection(src, modelKey = 'full') {
     }
   } catch (e) { lines.push(`Fehler: ${e.message || e}`); }
   finally { video.remove(); }
-  return { lines, image: best };
+  return { lines, image: best || thumb };
 }
