@@ -200,7 +200,9 @@ export function computeMetrics(sf, ph, W, H, hand, view, takeaway = ph.address) 
 
   // Tempo ab Start der Handbewegung (eigene Regel, ohne Quelle), nicht ab dem Ansprache-Ereignis.
   const bs = T.t - sf[Math.min(takeaway, ph.top - 1)].t, ds = I.t - T.t;
-  add('tempo', 'Tempo (Rückschwung : Abschwung)', bs / ds, ': 1', 'top', 'Verhältnis bleibt auch bei Zeitlupe gleich.', SRC.tempo);
+  // Ungültige Reihenfolge (Top nicht vor Treffmoment, Zeiten <= 0): kein Tempo-Wert statt Unsinn.
+  const tempoOk = bs > 0 && ds > 0;
+  add('tempo', 'Tempo (Rückschwung : Abschwung)', tempoOk ? bs / ds : NaN, ': 1', 'top', 'Verhältnis bleibt auch bei Zeitlupe gleich.', SRC.tempo);
   add('backTime', 'Dauer Rückschwung (Videozeit)', bs, 's', 'top', 'Bei Zeitlupen-Video ist die echte Zeit kürzer.');
   add('downTime', 'Dauer Abschwung (Videozeit)', ds, 's', 'impact', 'Bei Zeitlupen-Video ist die echte Zeit kürzer.');
 

@@ -50,12 +50,16 @@ async function getSwingNet() {
 // SwingNet-Eingabe wie im GolfDB-Skript test_video.py: auf 160 px skalieren,
 // mit ImageNet-Mittelwert auffüllen, mit ImageNet-Mittelwert/Std normalisieren.
 const SN = 160, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+// GolfDB-Videos sind auf den Golfer zugeschnitten (preprocess_videos.py, Feld bbox). Darum wird hier
+// auf den Golfer zugeschnitten, sonst sieht SwingNet in Hochformat-Videos nur einen winzigen Golfer.
+let snCrop = null;
 function grab160(video, ctx) {
-  const vw = video.videoWidth, vh = video.videoHeight, r = SN / Math.max(vw, vh);
-  const w = Math.trunc(vw * r), h = Math.trunc(vh * r);
+  const c = snCrop || { x: 0, y: 0, w: video.videoWidth, h: video.videoHeight };
+  const r = SN / Math.max(c.w, c.h);
+  const w = Math.trunc(c.w * r), h = Math.trunc(c.h * r);
   ctx.fillStyle = `rgb(${MEAN.map((m) => Math.round(m * 255)).join(',')})`;
   ctx.fillRect(0, 0, SN, SN);
-  ctx.drawImage(video, Math.floor((SN - w) / 2), Math.floor((SN - h) / 2), w, h);
+  ctx.drawImage(video, c.x, c.y, c.w, c.h, Math.floor((SN - w) / 2), Math.floor((SN - h) / 2), w, h);
   return ctx.getImageData(0, 0, SN, SN).data;
 }
 
@@ -176,6 +180,33 @@ function findSwingWindow(frames, W, H) {
   return { start: Math.max(0, fast[0] - 1.5), end: Math.min(dur, fast[fast.length - 1] + 1.5) };
 }
 
+async function estimateCrop(video, opt, W, H) {
+  const t0 = opt.start ?? 0, t1 = Math.min(video.duration, opt.end ?? video.duration);
+  let lmk;
+  try {
+    lmk = await makeLandmarker('lite', true);
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0, n = 0;
+    for (let i = 0; i < 9; i++) {
+      await seek(video, t0 + (t1 - t0) * (i + 0.5) / 9);
+      const r = lmk.detectForVideo(frameCanvas(video), 1000 + i * 100);
+      const lm = r.landmarks?.[0]; if (!lm) continue;
+      const vis = lm.filter((p) => (p.visibility ?? 1) > 0.3);
+      if (vis.length < 8) continue;
+      n++;
+      for (const p of vis) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    }
+    if (!n) return null;
+    // Rand: der Schläger und die Arme ragen über die Körperpunkte hinaus (eigene Annahme, ohne Quelle).
+    const bw = (x1 - x0) * W, bh = (y1 - y0) * H, cx = (x0 + x1) / 2 * W, cy = (y0 + y1) / 2 * H;
+    let w = Math.max(bw * 1.6, bh * 0.9), h = bh * 1.35;
+    w = Math.min(W, w); h = Math.min(H, h);
+    const x = Math.max(0, Math.min(W - w, cx - w / 2)), y = Math.max(0, Math.min(H - h, cy - h / 2));
+    if (w > W * 0.9 && h > H * 0.9) return null;
+    return { x, y, w, h };
+  } catch (e) { console.warn('Zuschnitt nicht möglich', e); return null; }
+  finally { lmk?.close(); }
+}
+
 /**
  * @param {string} src  Video-URL
  * @param {{view:'face'|'dtl', hand:'right'|'left', model:'full'|'heavy', rate:number, swingnetRate:number}} opt
@@ -224,6 +255,10 @@ export async function analyzeVideo(src, opt, onProgress, token) {
       } finally { lmk.close(); }
     }
   };
+
+  // Golfer-Ausschnitt für SwingNet: Körperpunkte an einigen Stellen messen, Rahmen mit Rand darum legen.
+  snCrop = opt.noCrop ? null : await estimateCrop(video, opt, W, H);
+  timing.crop = snCrop ? `${Math.round(snCrop.w)}x${Math.round(snCrop.h)} von ${W}x${H}` : 'kein Zuschnitt';
 
   // Durchlauf 1 (nur ohne eigenen Schnitt): schnell und grob mit dem kleinen Modell, um den Schwung im Video zu finden.
   let range = { start: opt.start, end: opt.end };
