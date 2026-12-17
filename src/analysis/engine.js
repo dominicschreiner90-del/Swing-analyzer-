@@ -262,3 +262,52 @@ export function buildResult({ sf, W, H, opt, phases, heuristic, confidence, foun
 
 // GolfDB-Ereignisse -> Swingstr-Marker (P-System, Index 0 = P1).
 export const PHASE_TO_P = { address: 0, toeUp: 1, midBack: 2, top: 3, midDown: 4, impact: 6, midFollow: 7, finish: 9 };
+
+// Erkennungs-Test: prüft an 3 Einzelbildern, was das Handy erkennt (CPU/GPU, Bildgröße).
+export async function probeDetection(src, modelKey = 'full') {
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+  video.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:auto;opacity:0.01;pointer-events:none;z-index:-1';
+  document.body.appendChild(video);
+  video.src = src;
+  const lines = []; let best = null;
+  try {
+    await once(video, 'loadedmetadata');
+    if (video.readyState < 2) await once(video, 'loadeddata');
+    const W = video.videoWidth, H = video.videoHeight, D = video.duration;
+    lines.push(`Video: ${W}x${H}, ${D.toFixed(1)} s`);
+    const fs = await FilesetResolver.forVisionTasks(abs('mediapipe'));
+    for (const delegate of ['CPU', 'GPU']) {
+      let lmk;
+      try {
+        lmk = await PoseLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: abs(`models/pose_landmarker_${modelKey}.task`), delegate },
+          runningMode: 'IMAGE', numPoses: 1, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3,
+        });
+      } catch (e) { lines.push(`${delegate}: startet nicht (${e.message || e})`); continue; }
+      for (const maxSide of [640, 1280]) {
+        let hits = 0, n = 0;
+        for (const f of [0.25, 0.5, 0.75]) {
+          await seek(video, D * f);
+          const r = Math.min(1, maxSide / Math.max(W, H));
+          const c = document.createElement('canvas'); c.width = Math.round(W * r); c.height = Math.round(H * r);
+          c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+          n++;
+          const res = lmk.detect(c);
+          if (res.landmarks?.[0]) {
+            hits++;
+            if (!best) {
+              const g = c.getContext('2d'); g.fillStyle = '#22c55e';
+              for (const p of res.landmarks[0]) { g.beginPath(); g.arc(p.x * c.width, p.y * c.height, Math.max(3, c.width / 120), 0, 7); g.fill(); }
+              best = c.toDataURL('image/jpeg', 0.7);
+            }
+          }
+        }
+        lines.push(`${delegate}, ${maxSide} px: Person in ${hits} von ${n} Bildern`);
+      }
+      lmk.close();
+    }
+  } catch (e) { lines.push(`Fehler: ${e.message || e}`); }
+  finally { video.remove(); }
+  return { lines, image: best };
+}

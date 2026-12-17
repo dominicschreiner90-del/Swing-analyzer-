@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { probeDetection } from '../analysis/engine.js';
 import { PHASES } from '../analysis/metrics.js';
 import { METRIC_LABELS } from '../analysis/swingscan.js';
 
@@ -31,12 +32,17 @@ const Select = ({ label, value, onChange, children }) => (
   </label>
 );
 
-export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClearTrim, side, hasVideo, result, onRun, onRecompute, onJump, show, setShow }) {
+export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClearTrim, side, hasVideo, result, onRun, videoSrc, onRecompute, onJump, show, setShow }) {
   const [s, setS] = useState(readSettings);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [proEvent, setProEvent] = useState('TOP');
   const token = useRef(null);
+  const [probe, setProbe] = useState(null);
+  const runProbe = async () => {
+    setProbe({ busy: true });
+    setProbe({ ...(await probeDetection(videoSrc, s.model)) });
+  };
   const update = (k, v) => setS((prev) => {
     const next = { ...prev, [k]: v };
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* egal */ }
@@ -70,6 +76,10 @@ export default function AnalysisPanel({ open, onClose, onPickRange, trim, onClea
           <span className="text-xs text-gray-400">{trim?.start != null && trim?.end != null ? `Bereich: ${Number(trim.start).toFixed(1)}–${Number(trim.end).toFixed(1)} s` : 'Kein Bereich gesetzt'}</span>
         </div>
         <p className="text-xs text-gray-500">Dann Video an die Stelle schieben und „Anfang setzen“ bzw. „Ende setzen“ tippen.</p>
+        <div className="space-y-2">
+          <button disabled={!hasVideo || probe?.busy} className="px-3 h-10 rounded-lg bg-gray-800 disabled:opacity-50" onClick={runProbe}>{probe?.busy ? 'Teste …' : 'Erkennungs-Test (3 Bilder)'}</button>
+          {probe && !probe.busy && (<div className="text-xs text-gray-300 space-y-1">{probe.lines.map((l, i) => <div key={i}>{l}</div>)}{probe.image && <img src={probe.image} alt="Erkannte Punkte" className="max-h-64 rounded" />}</div>)}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Select label="Kamera-Position" value={s.view} onChange={(v) => update('view', v)}>
             <option value="">Bitte wählen</option><option value="face">Von vorne</option><option value="dtl">Von hinten (Down-the-line)</option>

@@ -278,6 +278,7 @@ export default function AnalyzerView({
         hasVideo={!!(activeScreen === 'left' ? leftVideo : rightVideo)}
         result={analyses[activeScreen]}
         onRun={runAnalysis}
+        videoSrc={activeScreen === 'left' ? leftVideo : rightVideo}
         onRecompute={recomputeFromMarkers}
         onJump={(t) => (activeScreen === 'left' ? leftRef : rightRef).current?.seekTo?.(t)}
         show={overlayShow}
