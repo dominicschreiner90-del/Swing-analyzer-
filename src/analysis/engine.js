@@ -188,7 +188,7 @@ export async function analyzeVideo(src, opt, onProgress, token) {
 
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
-  video.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:auto;opacity:0.01;pointer-events:none;z-index:-1';
+  video.style.cssText = 'position:fixed;right:0;bottom:0;width:90px;height:auto;opacity:1;pointer-events:none;z-index:100000';
   document.body.appendChild(video);
   video.src = src;
   await once(video, 'loadedmetadata');
