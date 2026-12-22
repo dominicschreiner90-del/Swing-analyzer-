@@ -1,39 +1,33 @@
 {
   "name": "swing-analyzer",
-  "productName": "Swing-Analyse",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Golf-Schwunganalyse im Browser. Basiert auf Swingstr (MIT), MediaPipe und SwingNet.",
-  "license": "MIT",
+  "description": "Golfschwung-Hilfe für Anfänger im Browser. Messteil: Motionlab (MIT).",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
-    "test": "node --test tests/*.test.mjs",
+    "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^1.4.0",
-    "lucide-react": "^0.554.0",
-    "onnxruntime-web": "^1.31.1",
+    "@mediapipe/tasks-vision": "1.2.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^6.3.1",
-    "autoprefixer": "^10.4.22",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "~7.0.1",
-    "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^16.5.0",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.17",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.1",
-    "zod": "^4.6.7"
-  },
-  "author": "Dominic (Fork von Swingstr, Mitchell Bozentka)"
+    "vitest": "^5.1.2"
+  }
 }
