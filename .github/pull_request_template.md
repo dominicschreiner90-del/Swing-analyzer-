@@ -7,6 +7,6 @@
 - [ ] `npm run lint`
 - [ ] `npm test`
 - [ ] `npm run build`
-- [ ] Tried it in the browser or desktop app (screenshot below if the UI changed)
+- [ ] Tried it in the browser (screenshot below if the UI changed)
 
-No student names, videos or personal paths are included.
+No swing videos, names or personal paths are included.

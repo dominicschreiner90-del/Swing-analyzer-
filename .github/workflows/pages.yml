@@ -1,6 +1,6 @@
 name: GitHub Pages
 
-# Baut die App und stellt sie unter https://<user>.github.io/swing-analyzer/ bereit.
+# Baut die App und stellt sie unter https://<user>.github.io/Swing-analyzer-/ bereit.
 on:
   push:
     branches: [main]

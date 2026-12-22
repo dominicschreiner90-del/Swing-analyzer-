@@ -1,33 +1,31 @@
-# Swing-Analyse
+# Schwung-Hilfe
 
-Golf-Schwunganalyse im Browser, für den privaten Gebrauch. Video laden, Körper erkennen, Schwungphasen finden, mit Profis vergleichen. Alles läuft auf dem Gerät, Videos werden nicht hochgeladen.
+Golfschwung-Hilfe für Anfänger im Browser. Video laden, und die App zeigt auf Deutsch eine Sache zum Verbessern: was auffällt, warum es stört, wie es besser geht und eine Übung mit Quelle. Dazu, was schon gut läuft. Das Video bleibt auf dem Gerät.
 
 ## Was woher kommt
 
-| Teil | Projekt | Lizenz | Was übernommen ist |
-|---|---|---|---|
-| Player, Zeitlupe, Bild für Bild, Zeichnen, zwei Videos vergleichen, P1–P10-Marker, Export | [Swingstr](https://github.com/mpbozentka/Swingstr) | MIT | Die ganze App als Grundgerüst. Entfernt: Desktop-App (Electron), Vercel-Statistik, Google-Login-Skript. |
-| Körperpunkte | [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js) | Apache-2.0 | npm-Paket `@mediapipe/tasks-vision`, Modelle full und heavy. |
-| 8 Schwungphasen | [GolfDB / SwingNet](https://github.com/wmcnally/golfdb) | CC BY-NC 4.0 (nicht kommerziell) | Fertig trainiertes Modell, nach ONNX umgewandelt (`scripts/export_swingnet.py`), läuft mit `onnxruntime-web`. Vorverarbeitung wie in `test_video.py`. |
-| Profi-Vergleich, 15 Coach-Regeln, Schlägerschätzung | [SwingScan](https://github.com/ckirby04/SwingScan) | MIT | Formeln und Regeln nach JavaScript übersetzt (`src/analysis/swingscan.js`, `club.js`). Profi-Werte mit SwingScan-Code aus GolfDB berechnet (`scripts/calibrate_bank.py`). |
-| Tempo- und Sway-Vergleich | MyGolfSpy mit Daten von Sportsbox AI | Quelle, kein Code | Zahlen in den Hinweisen, mit Link. |
+| Teil | Projekt | Lizenz |
+|---|---|---|
+| Messung (`src/engine`, `src/pose`, `src/lib/frameRate.ts`) | [Motionlab](https://github.com/VVarrior1/motionlab) | MIT, siehe `LICENSE` |
+| Körperpunkte (`public/mediapipe`, `public/models`) | [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js) | Apache 2.0 |
+| Schwungphasen-Modell und Profi-Bereiche | von Motionlab aus [GolfDB](https://github.com/wmcnally/golfdb) berechnet | CC BY-NC 4.0, nicht kommerziell |
+| Erklärungen und Übungen (`src/coach/tips.ts`) | Golflehrer, in der App bei jedem Tipp verlinkt | sinngemäß übertragen |
 
-Eigene Teile (ohne Quelle, klar markiert): Phasen-Ersatzregel aus der Handbewegung, Zentimeter-Schätzung, Drehung aus der Verkürzung im Bild, einige Grenzwerte.
+Eigene Teile ohne Quelle: Auswahl des wichtigsten Tipps und Messungenauigkeit (`src/coach/coach.ts`), Grenzen für glaubwürdige Werte (`src/coach/trust.ts`).
 
-## Starten
+## Grenzen
+
+- Schläger und Ball werden nicht erkannt, nur der Körper.
+- Kurze Schläge wie Chips werden nicht beurteilt.
+- Die Profi-Bereiche mischen alle Schläger.
+- Ein Schwung ist ein Hinweis, keine Diagnose.
+
+## Starten und prüfen
 
 ```
 npm install
 npm run dev
+npm run lint && npm test && npm run build
 ```
 
-## Bauen und Tests
-
-```
-npm run build
-npm test
-```
-
-## Lizenzhinweis
-
-Swingstr-Code: MIT, Copyright (c) 2026 Mitchell Bozentka (`LICENSE`). SwingNet-Gewichte (`public/models/swingnet.onnx`) und daraus abgeleitete Profi-Werte (`src/analysis/probank.json`) stammen aus GolfDB und stehen unter CC BY-NC 4.0: nur nicht-kommerzielle Nutzung.
+`main` geht über GitHub Actions automatisch auf GitHub Pages online.
